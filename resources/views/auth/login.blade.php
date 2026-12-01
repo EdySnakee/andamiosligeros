@@ -44,7 +44,7 @@
             width: 100%;
             height: 100%;
             min-height: 560px;
-            background-image: url('{{ asset("web/img/perrito-diademuertos.jpeg") }}');
+            background-image: url('{{ asset("web/img/perrito-navidad.jpeg") }}');
             background-size: cover;
             background-position: center center;
             position: relative;
