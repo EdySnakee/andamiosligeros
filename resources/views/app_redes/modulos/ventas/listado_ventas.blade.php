@@ -1,5 +1,128 @@
 @extends('layouts.app_redes')
 @section('css')
+<style>
+    ul.pagination {
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .info-det-vta > td {
+        padding: 0 !important;
+        border: 0 !important;
+    }
+
+    .btn-success {
+        color: #fff !important;
+        background-color: #1cc88a !important;
+        border-color: #1cc88a !important;
+    }
+
+    .btn-info {
+        color: #fff !important;
+        background-color: #36b9cc !important;
+        border-color: #36b9cc !important;
+    }
+
+    .info-venta {
+        transition: background-color 0.15s ease-in-out;
+    }
+
+    .info-venta:hover {
+        background-color: #f1f5f9 !important;
+    }
+
+    .table td,
+    .table th {
+        padding: 0.5rem 0.4rem;
+        vertical-align: middle;
+    }
+
+    .ruta-cell {
+        max-width: 220px;
+        min-width: 165px;
+    }
+
+    .destino-clamp {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-size: 0.78rem;
+        line-height: 1.3;
+        color: #475569;
+        cursor: pointer;
+        word-break: break-word;
+    }
+
+    .destino-clamp-1 {
+        -webkit-line-clamp: 1;
+    }
+
+    .venta-submeta {
+        font-size: 0.72rem;
+        color: #64748b;
+        line-height: 1.3;
+        margin-top: 2px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px 6px;
+    }
+
+    .badge-mid {
+        background-color: #0948AF !important;
+    }
+
+    .popover {
+        max-width: 340px;
+        font-size: 0.82rem;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+        border-color: #e2e8f0;
+    }
+
+    .popover-header {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #0948AF;
+        background-color: #f8fafc;
+    }
+
+    /* Botón desplegable circular de productos */
+    .btn-toggle-det {
+        transition: all 0.2s ease-in-out;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+
+    .btn-toggle-det:hover,
+    .btn-toggle-det.active {
+        background-color: #0948AF !important;
+        color: #fff !important;
+        border-color: #0948AF !important;
+        transform: scale(1.08);
+    }
+
+    /* DateRangePicker personalización */
+    .daterangepicker .ranges li.active {
+        background-color: #0948AF !important;
+    }
+    .daterangepicker td.active, .daterangepicker td.active:hover {
+        background-color: #0948AF !important;
+    }
+    .daterangepicker .applyBtn {
+        background-color: #0948AF !important;
+        border-color: #0948AF !important;
+    }
+
+    /* Dropdown menú mejoras */
+    .btn-dropdown-fix {
+        text-align: left;
+        padding: 6px 14px;
+        font-size: 0.82rem;
+        border-radius: 4px;
+        margin-bottom: 2px;
+    }
+</style>
+<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" />
 @stop
 @section('content')
     @include('app_redes.modulos.ventas.contenido_listado_ventas')
@@ -7,8 +130,22 @@
 @stop
 
 @section('js')
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/momentjs/latest/moment.min.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
     <script>
-        /*trabjando con paginado*/
+        /* Utilidad debounce */
+        function debounce(func, wait) {
+            var timeout;
+            return function() {
+                var context = this, args = arguments;
+                clearTimeout(timeout);
+                timeout = setTimeout(function() {
+                    func.apply(context, args);
+                }, wait);
+            };
+        }
+
+        /* Trabajando con paginado vía hash */
         $(window).on('hashchange', function() {
             if (window.location.hash) {
                 var page = window.location.hash.replace('#', '');
@@ -20,45 +157,163 @@
             }
         });
 
-        $(document).ready(function() {
-            $(document).on('click', '.pagination a', function(e) {
-                getTablaVentas($(this).attr('href').split('page=')[1]);
-                e.preventDefault();
+        /* Inicializar popovers de direcciones */
+        function initVentasPopovers() {
+            $('.popover').remove();
+            $('.destino-popover').popover({
+                container: 'body',
+                trigger: 'hover',
+                placement: 'left'
             });
-            // Carga inicial para mostrar el total desde el principio
-            getTablaVentas(1);
+        }
+
+        /* Copiar texto al portapapeles (con fallback para HTTP) */
+        function copiarAlPortapapeles(texto) {
+            if (navigator.clipboard && window.isSecureContext) {
+                return navigator.clipboard.writeText(texto);
+            }
+            return new Promise(function(resolve, reject) {
+                var textarea = document.createElement('textarea');
+                textarea.value = texto;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.focus();
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    resolve();
+                } catch (err) {
+                    reject(err);
+                } finally {
+                    document.body.removeChild(textarea);
+                }
+            });
+        }
+
+        $(document).ready(function() {
+            initVentasPopovers();
+
+            // Copiar dirección completa desde el detalle desplegable
+            $(document).on('click', '.btn-copiar-texto', function(e) {
+                e.preventDefault();
+                var btn = $(this);
+                var texto = btn.attr('data-texto') || '';
+                if (!texto) return;
+                copiarAlPortapapeles(texto).then(function() {
+                    var originalHtml = '<i class="far fa-copy mr-1"></i>Copiar';
+                    btn.html('<i class="fas fa-check text-success mr-1"></i>Copiado');
+                    setTimeout(function() {
+                        btn.html(originalHtml);
+                    }, 1800);
+                });
+            });
+
+            // Inicialización de DateRangePicker único
+            $('#filtro_rango_fechas').daterangepicker({
+                autoUpdateInput: false,
+                opens: 'left',
+                maxDate: moment(),
+                ranges: {
+                    'Hoy': [moment(), moment()],
+                    'Ayer': [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
+                    'Últimos 7 días': [moment().subtract(6, 'days'), moment()],
+                    'Últimos 30 días': [moment().subtract(29, 'days'), moment()],
+                    'Este mes': [moment().startOf('month'), moment()],
+                    'Mes anterior': [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf('month')]
+                },
+                locale: {
+                    format: 'YYYY-MM-DD',
+                    separator: ' al ',
+                    applyLabel: 'Aplicar',
+                    cancelLabel: 'Limpiar',
+                    fromLabel: 'Desde',
+                    toLabel: 'Hasta',
+                    customRangeLabel: 'Personalizado',
+                    daysOfWeek: ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sa'],
+                    monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+                    firstDay: 1
+                }
+            });
+
+            // Aplicar rango de fechas seleccionado
+            $('#filtro_rango_fechas').on('apply.daterangepicker', function(ev, picker) {
+                $(this).val(picker.startDate.format('YYYY-MM-DD') + ' al ' + picker.endDate.format('YYYY-MM-DD'));
+                $('#filtrar_busqueda_fecha_inicio').val(picker.startDate.format('YYYY-MM-DD'));
+                $('#filtrar_busqueda_fecha_final').val(picker.endDate.format('YYYY-MM-DD'));
+                getTablaVentas(1);
+            });
+
+            // Limpiar rango de fechas
+            $('#filtro_rango_fechas').on('cancel.daterangepicker', function(ev, picker) {
+                $(this).val('');
+                $('#filtrar_busqueda_fecha_inicio').val('');
+                $('#filtrar_busqueda_fecha_final').val('');
+                getTablaVentas(1);
+            });
+
+            // Click en icono de calendario para abrir picker
+            $(document).on('click', '#btn-icono-calendario', function() {
+                $('#filtro_rango_fechas').trigger('click');
+            });
+
+            // Paginación click
+            $(document).on('click', '.pagination a', function(e) {
+                e.preventDefault();
+                var href = $(this).attr('href');
+                if (href && href.indexOf('page=') !== -1) {
+                    getTablaVentas(href.split('page=')[1]);
+                }
+            });
+
+            // Botón Limpiar Filtros
+            $(document).on('click', '#btn-limpiar-filtros', function(e) {
+                e.preventDefault();
+                $('#filtrar_busqueda').val('');
+                $('#filtrar_busqueda_venta').val('');
+                $('#filtrar_busqueda_usuario').val('');
+                $('#estatus_venta').val('');
+                $('#giro_empresa').val('');
+                $('#filtro_rango_fechas').val('');
+                $('#filtrar_busqueda_fecha_inicio').val('');
+                $('#filtrar_busqueda_fecha_final').val('');
+                $('#change-page-size').val('10');
+                $('#filtrar-total').attr('uso', 'false').attr('orden', 'asc').html('Total <i class="fas fa-sort ml-1" style="opacity: 0.65;"></i>');
+                getTablaVentas(1);
+            });
+
+            // Indicador de colapso de productos (+ / -)
+            $(document).on('show.bs.collapse', '.collapse', function() {
+                var id = $(this).attr('id');
+                $('button[data-target="#' + id + '"]').addClass('active').find('i').removeClass('fa-plus').addClass('fa-minus');
+            });
+
+            $(document).on('hide.bs.collapse', '.collapse', function() {
+                var id = $(this).attr('id');
+                $('button[data-target="#' + id + '"]').removeClass('active').find('i').removeClass('fa-minus').addClass('fa-plus');
+            });
         });
 
         $(document).on("change", "#change-page-size", function() {
-            //numero de datos
             getTablaVentas(1);
         });
         $(document).on("change", "#estatus_venta", function() {
-            //numero de datos
             getTablaVentas(1);
         });
 
-        $(document).on("keyup", "#filtrar_busqueda_venta", function(e) {
-            //busqueda por venta
+        $(document).on("input", "#filtrar_busqueda_venta", debounce(function(e) {
             getTablaVentas(1);
-        });
+        }, 300));
 
-        $(document).on("keyup", "#filtrar_busqueda", function(e) {
-            //busqueda por nombre de cliente
+        $(document).on("input", "#filtrar_busqueda", debounce(function(e) {
             getTablaVentas(1);
-        });
+        }, 300));
 
-        $(document).on("keyup", "#filtrar_busqueda_usuario", function(e) {
-            //busqueda por nombre de cliente
+        $(document).on("input", "#filtrar_busqueda_usuario", debounce(function(e) {
             getTablaVentas(1);
-        });
-        $(document).on("change", "#filtrar_busqueda_fecha_final", function(e) {
-            // busqueda por fecha
-            getTablaVentas(1);
-        });
+        }, 300));
 
         $(document).on("change", "#giro_empresa", function(e) {
-            // busqueda por giro empresarial
             getTablaVentas(1);
         });
 
@@ -73,32 +328,32 @@
         $(document).on("click", "#open_add_destino", OpenAddDestino);
 
         $(document).on("click", "#filtrar-total", function() {
-            // Obtener el valor actual de los atributos
             let uso = $("#filtrar-total").attr("uso");
             let orden = $("#filtrar-total").attr("orden");
 
-            // Cambiar los atributos de acuerdo con la cantidad de clics
             if (uso == "false") {
-                // Primer clic: "uso" = true y "orden" = "desc"
                 $("#filtrar-total").attr("uso", "true");
                 $("#filtrar-total").attr("orden", "desc");
-                $("#filtrar-total").text("Total ↓")
+                $("#filtrar-total").html('Total <i class="fas fa-sort-down ml-1"></i>');
             } else if (orden === "desc") {
-                // Segundo clic: "uso" = true y "orden" = "asc"
                 $("#filtrar-total").attr("orden", "asc");
-                $("#filtrar-total").text("Total ↑")
+                $("#filtrar-total").html('Total <i class="fas fa-sort-up ml-1"></i>');
             } else if (orden === "asc") {
-                // Tercer clic: "uso" = false y "orden" permanece en "asc"
                 $("#filtrar-total").attr("uso", "false");
-                $("#filtrar-total").text("Total ↑↓")
+                $("#filtrar-total").html('Total <i class="fas fa-sort ml-1" style="opacity: 0.65;"></i>');
             }
 
-            getTablaVentas(1)
+            getTablaVentas(1);
         });
 
         function getTablaVentas(page) {
             if (page == undefined) {
                 page = 1;
+                if ($('ul.pagination').is(":visible")) {
+                    if ($('ul.pagination li').hasClass("active") == true) {
+                        page = $('ul.pagination .active').text();
+                    }
+                }
             }
 
             var max_row = $('#change-page-size').val();
@@ -109,9 +364,9 @@
             var filtrar_busqueda_fecha_inicio = $('#filtrar_busqueda_fecha_inicio').val();
             var filtrar_busqueda_fecha_final = $('#filtrar_busqueda_fecha_final').val();
             var filtrar_giro_empresa = $('#giro_empresa').val();
-            if( $('#filtrar-total').attr("uso") == "true") {
+            if ($('#filtrar-total').attr("uso") == "true") {
                 var filtrar_por = 'vet.total';
-                var orden_por_total = $('#filtrar-total').attr("orden")
+                var orden_por_total = $('#filtrar-total').attr("orden");
             } else {
                 var filtrar_por = null;
                 var orden_por_total = null;
@@ -129,27 +384,31 @@
                     "filtrar_busqueda_fecha_inicio": filtrar_busqueda_fecha_inicio,
                     "filtrar_busqueda_fecha_final": filtrar_busqueda_fecha_final,
                     "filtrar_giro_empresa": filtrar_giro_empresa,
-                    "columna_orden": filtrar_por,  
+                    "columna_orden": filtrar_por,
                     "orden": orden_por_total,
                 }
-            }
+            };
 
             ajaxSetup();
-            console.log('object :>> ', data_json);
             $.ajax({
                 data: data_json,
                 url: '{{ route('path_ajax_ventas') }}',
                 type: 'post',
                 datatype: 'html',
+                beforeSend: function() {
+                    $('.popover').remove();
+                    $("#tabla_cotizaciones").css('opacity', '0.4');
+                },
                 success: function(result) {
-                    $("#tabla_cotizaciones").html(result);
-                    // Actualizar el contador de ventas en el header
+                    $("#tabla_cotizaciones").css('opacity', '1').html(result);
+                    initVentasPopovers();
                     var total = $("#hidden-ventas-total").text().trim();
                     if (total !== '') {
-                        $("#ventas-total-count").text('(' + total + ' registros)');
+                        $("#counter-val").text(total);
                     }
                 },
                 error: function(error) {
+                    $("#tabla_cotizaciones").css('opacity', '1');
                     console.log(error);
                 }
             });
