@@ -42,6 +42,48 @@
         min-width: 165px;
     }
 
+    .ruta-copy-item {
+        cursor: pointer;
+        border-radius: 6px;
+        padding: 3px 5px;
+        margin: -3px -5px;
+        transition: background-color 0.15s ease;
+    }
+
+    .ruta-copy-item:hover {
+        background-color: #eef4fc;
+    }
+
+    .ruta-copy-item.ruta-copied {
+        background-color: #dcfce7;
+    }
+
+    .ruta-copied-toast {
+        position: fixed;
+        bottom: 22px;
+        right: 22px;
+        z-index: 9999;
+        background: #0f172a;
+        color: #ffffff;
+        padding: 9px 15px;
+        border-radius: 8px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.25);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        opacity: 0;
+        transform: translateY(8px);
+        transition: opacity 0.18s ease, transform 0.18s ease;
+        pointer-events: none;
+    }
+
+    .ruta-copied-toast.show {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
     .destino-clamp {
         display: -webkit-box;
         -webkit-line-clamp: 2;
@@ -191,8 +233,50 @@
             });
         }
 
+        /* Mostrar aviso sutil de copiado */
+        var rutaToastTimer = null;
+        function mostrarToastCopiado(mensaje) {
+            var $toast = $('#ruta-copied-toast');
+            if (!$toast.length) {
+                $toast = $('<div id="ruta-copied-toast" class="ruta-copied-toast"><i class="fas fa-check-circle text-success"></i><span></span></div>');
+                $('body').append($toast);
+            }
+            $toast.find('span').text(mensaje || 'Destino copiado al portapapeles');
+            $toast.addClass('show');
+            clearTimeout(rutaToastTimer);
+            rutaToastTimer = setTimeout(function() {
+                $toast.removeClass('show');
+            }, 1800);
+        }
+
         $(document).ready(function() {
             initVentasPopovers();
+
+            // Copiar ruta / destino automáticamente al darle clic en la columna Ruta
+            $(document).on('click', '.ruta-copy-item', function(e) {
+                e.preventDefault();
+                var $item = $(this);
+                var texto = $item.attr('data-copy-ruta') || '';
+                if (!texto) return;
+
+                copiarAlPortapapeles(texto).then(function() {
+                    $item.addClass('ruta-copied');
+                    var $visibleHeader = $('.popover:visible .popover-header');
+                    if ($visibleHeader.length) {
+                        if (!$visibleHeader.data('orig-title')) {
+                            $visibleHeader.data('orig-title', $visibleHeader.text());
+                        }
+                        $visibleHeader.html('<i class="fas fa-check text-success mr-1"></i>¡Copiado al portapapeles!');
+                    }
+                    mostrarToastCopiado('Destino copiado al portapapeles');
+                    setTimeout(function() {
+                        $item.removeClass('ruta-copied');
+                        if ($visibleHeader.length && $visibleHeader.data('orig-title')) {
+                            $visibleHeader.text($visibleHeader.data('orig-title'));
+                        }
+                    }, 1500);
+                });
+            });
 
             // Copiar dirección completa desde el detalle desplegable
             $(document).on('click', '.btn-copiar-texto', function(e) {

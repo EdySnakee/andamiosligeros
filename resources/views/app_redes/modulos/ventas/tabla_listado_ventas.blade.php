@@ -189,10 +189,12 @@ $mesesCortos = [
                 @endif
             </td>
 
-            {{-- Ruta (Origen badge + Destino truncado a 2 líneas con popover) --}}
+            {{-- Ruta (Origen badge + Destino truncado a 2 líneas con popover y clic para copiar) --}}
             <td class="ruta-cell" style="vertical-align: middle; text-align: left;">
                 @if ($tieneRuta1)
-                    <div class="d-flex align-items-start" style="gap: 6px;">
+                    <div class="d-flex align-items-start {{ !empty($result_vta->destino) ? 'ruta-copy-item' : '' }}"
+                        @if (!empty($result_vta->destino)) data-copy-ruta="{{ $result_vta->destino }}" title="Clic para copiar destino" @endif
+                        style="gap: 6px;">
                         @if (!empty($result_vta->origen))
                             <span class="badge {{ $getOrigenBadgeClass($result_vta->origen) }} px-2 py-1 font-weight-bold flex-shrink-0" style="font-size: 0.7rem; margin-top: 1px;">
                                 {{ $result_vta->origen }}
@@ -203,7 +205,7 @@ $mesesCortos = [
                                 data-toggle="popover"
                                 data-trigger="hover"
                                 data-placement="left"
-                                title="Destino ({{ $result_vta->origen ?: 'Envío 1' }})"
+                                title="Destino ({{ $result_vta->origen ?: 'Envío 1' }}) · Clic para copiar"
                                 data-content="{{ $result_vta->destino }}">
                                 {{ $result_vta->destino }}
                             </div>
@@ -214,7 +216,9 @@ $mesesCortos = [
                 @endif
 
                 @if ($tieneRuta2)
-                    <div class="d-flex align-items-start {{ $tieneRuta1 ? 'mt-1 pt-1 border-top' : '' }}" style="gap: 5px;">
+                    <div class="d-flex align-items-start {{ $tieneRuta1 ? 'mt-1 pt-1 border-top' : '' }} {{ !empty($result_vta->destino_2) ? 'ruta-copy-item' : '' }}"
+                        @if (!empty($result_vta->destino_2)) data-copy-ruta="{{ $result_vta->destino_2 }}" title="Clic para copiar 2º destino" @endif
+                        style="gap: 5px;">
                         <span class="badge badge-info px-1 flex-shrink-0" style="font-size: 0.62rem; margin-top: 2px;">2º</span>
                         @if (!empty($result_vta->origen_2))
                             <span class="badge {{ $getOrigenBadgeClass($result_vta->origen_2) }} px-1 py-1 font-weight-bold flex-shrink-0" style="font-size: 0.66rem;">
@@ -226,7 +230,7 @@ $mesesCortos = [
                                 data-toggle="popover"
                                 data-trigger="hover"
                                 data-placement="left"
-                                title="2º Destino ({{ $result_vta->origen_2 ?: 'Envío 2' }})"
+                                title="2º Destino ({{ $result_vta->origen_2 ?: 'Envío 2' }}) · Clic para copiar"
                                 data-content="{{ $result_vta->destino_2 }}">
                                 {{ $result_vta->destino_2 }}
                             </div>
