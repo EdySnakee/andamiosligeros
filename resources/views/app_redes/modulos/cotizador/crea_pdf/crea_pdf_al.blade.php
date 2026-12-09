@@ -1,22 +1,30 @@
 <?php
 use App\Productos;
 use App\DetalleProducto;
-$info_det_producto = DetalleProducto::where('id_producto', $idsproducts_unicos[0])->first();
+$primerIdProducto = !empty($idsproducts_unicos) ? (int) $idsproducts_unicos[0] : 0;
+$info_det_producto = null;
+if ($primerIdProducto > 0) {
+    if (isset($productosPorId) && isset($productosPorId[$primerIdProducto])) {
+        $info_det_producto = $productosPorId[$primerIdProducto];
+    } else {
+        $info_det_producto = DetalleProducto::where('id_producto', $primerIdProducto)->first();
+    }
+}
 
 // Configuración de Colores
 $color_azul = "#1a4189";
 $color_amarillo = "#f2bc1c";
 
-// --- FUNCIONES HELPER OPTIMIZADAS (COMPATIBILIDAD WEBP / BASE64 PARA DOMPDF) ---
-if (!function_exists('obtenerImagenBase64')) {
-    function obtenerImagenBase64($ruta_relativa_public) {
-        return \App\Utilidades::obtenerImagenBase64($ruta_relativa_public);
+// --- FUNCIONES HELPER OPTIMIZADAS (RUTAS LOCALES JPEG CACHEADAS PARA DOMPDF) ---
+if (!function_exists('obtenerImagenPdfOptimizada')) {
+    function obtenerImagenPdfOptimizada($ruta_relativa_public) {
+        return \App\Utilidades::obtenerImagenPdf($ruta_relativa_public);
     }
 }
 
-if (!function_exists('obtenerBannerCotizacionBase64')) {
-    function obtenerBannerCotizacionBase64($ruta_relativa_public, $maxHeightPt = 320, $pageWidthPt = 540) {
-        return \App\Utilidades::obtenerBannerCotizacionBase64($ruta_relativa_public, $maxHeightPt, $pageWidthPt);
+if (!function_exists('obtenerBannerCotizacionPdfOptimizado')) {
+    function obtenerBannerCotizacionPdfOptimizado($ruta_relativa_public, $maxHeightPt = 320, $pageWidthPt = 540) {
+        return \App\Utilidades::obtenerBannerCotizacionPdf($ruta_relativa_public, $maxHeightPt, $pageWidthPt);
     }
 }
 
@@ -26,22 +34,23 @@ $num_productos = !$DetalleCotizaciones->isEmpty() ? count($DetalleCotizaciones) 
 $espacio_tabla = 25 + ($num_productos * 24);
 $max_banner_height = max(115, 462 - $espacio_tabla);
 
-// === PRE-CARGA DE IMÁGENES OPTIMIZADAS ===
-$logo_path    = obtenerImagenBase64('cotizaciones/img/version-pdf/andamios.jpg');
-$banner_path  = obtenerBannerCotizacionBase64('cotizaciones/img/version-pdf/Banner-Andamios-Ligeros.jpg', $max_banner_height); 
-$cinta_header = obtenerImagenBase64('cotizaciones/img/version-pdf/Header-Cinta-de-Seguridad.jpg');
-$cinta_footer = obtenerImagenBase64('cotizaciones/img/version-pdf/COTIZACION-Cinta-Seguridad-Hecho-En-Mexico.jpg');
-$logo_bbva    = obtenerImagenBase64('cotizaciones/img/version-pdf/logo-bbva.jpg');
+// === PRE-CARGA DE IMÁGENES OPTIMIZADAS (RUTAS LOCALES, SIN BLOAT BASE64) ===
+$logo_path    = obtenerImagenPdfOptimizada('cotizaciones/img/version-pdf/andamios.jpg');
+$cinta_header = obtenerImagenPdfOptimizada('cotizaciones/img/version-pdf/Header-Cinta-de-Seguridad.jpg');
+$cinta_footer = obtenerImagenPdfOptimizada('cotizaciones/img/version-pdf/COTIZACION-Cinta-Seguridad-Hecho-En-Mexico.jpg');
+$logo_bbva    = obtenerImagenPdfOptimizada('cotizaciones/img/version-pdf/logo-bbva.jpg');
 
 // QR Dinámico
-$qr_andamios  = obtenerImagenBase64('storage/qrs_cotizaciones/' . $cotizacionesRedes->id_cotizacion . '.png');
+$qr_andamios  = obtenerImagenPdfOptimizada('storage/qrs_cotizaciones/' . $cotizacionesRedes->id_cotizacion . '.png');
 
-// Banner Dinámico
+// Banner Dinámico (solo carga el banner por defecto si el producto no tiene banner propio)
 $banner_producto = "";
 if (!empty($info_det_producto->banner)) {
-    $banner_producto = obtenerBannerCotizacionBase64('storage/productos/banners/' . $info_det_producto->banner, $max_banner_height);
+    $banner_producto = obtenerBannerCotizacionPdfOptimizado('storage/productos/banners/' . $info_det_producto->banner, $max_banner_height);
 }
+$banner_path = "";
 if (!$banner_producto) {
+    $banner_path = obtenerBannerCotizacionPdfOptimizado('cotizaciones/img/version-pdf/Banner-Andamios-Ligeros.jpg', $max_banner_height);
     $banner_producto = $banner_path;
 }
 ?>
@@ -405,14 +414,21 @@ if (!$banner_producto) {
         @foreach ($idsproducts_unicos as $id_prod)
             <?php
             $contador++;
-            $producto = Productos::join('detalle_producto', 'detalle_producto.id_producto', '=', 'productos.id_producto')
-                        ->where('productos.id_producto', $id_prod)
-                        ->first();
+            if (isset($productosPorId) && isset($productosPorId[(int) $id_prod])) {
+                $producto = $productosPorId[(int) $id_prod];
+            } else {
+                $producto = Productos::join('detalle_producto', 'detalle_producto.id_producto', '=', 'productos.id_producto')
+                            ->where('productos.id_producto', $id_prod)
+                            ->first();
+            }
+            if (!$producto) {
+                continue;
+            }
             
-            // === LÓGICA DE IMAGEN DE PRODUCTO OPTIMIZADA (SOPORTE WEBP / BASE64) ===
+            // === LÓGICA DE IMAGEN DE PRODUCTO OPTIMIZADA (JPEG REDIMENSIONADO Y CACHEADO) ===
             $ruta_img = "";
             if (!empty($producto->imagen)) {
-                $ruta_img = obtenerImagenBase64('storage/productos/' . $producto->id_producto . '/' . $producto->imagen);
+                $ruta_img = obtenerImagenPdfOptimizada('storage/productos/' . $producto->id_producto . '/' . $producto->imagen);
             }
             ?>
 

@@ -1,5 +1,10 @@
 <?php 
 use App\Productos;
+$logo_sg_pdf = \App\Utilidades::obtenerImagenPdf('cotizaciones/img/version-pdf/scoregol.jpg')
+    ?: \App\Utilidades::obtenerImagenPdf('cotizaciones/img/scoregol.jpeg');
+$logo_santander_pdf = \App\Utilidades::obtenerImagenPdf('cotizaciones/img/version-pdf/logosantander.jpg')
+    ?: \App\Utilidades::obtenerImagenPdf('cotizaciones/img/logosantander.png');
+$qr_coti_pdf = \App\Utilidades::obtenerImagenPdf('storage/qrs_cotizaciones/' . $cotizacionesRedes->id_cotizacion . '.png');
 ?>
 @extends('layouts.pdf_layout')
 @section('css')
@@ -133,7 +138,7 @@ use App\Productos;
 			    		</table>
 			    	</td>
 			    	<td style="width: 50%" class="col-md-6 text-center">
-			    		<img width="200px" src="{{url('cotizaciones/img/scoregol.jpeg')}}" alt="">
+			    		<img width="200px" src="{{$logo_sg_pdf}}" alt="">
 		  				<p class="text-img txt-medium">¿Sabías que el 80% de los siniestros en construcción se deben a caídas?</p>
 			    	</td>
 		    	</tr>
@@ -229,10 +234,10 @@ use App\Productos;
 		    <table class="row footer-content">
 		    	<tr>
 			    	<td colspan="3" class="col-md-6 footer-info" style="width: 50%">
-			    		<img style="padding-bottom: 50px;" src="{{url('storage/qrs_cotizaciones/')}}/{{$cotizacionesRedes->id_cotizacion}}.png" alt="">
+			    		<img style="padding-bottom: 50px;" src="{{$qr_coti_pdf}}" alt="">
 			    	</td>
 			    	<td class="col-md-6 text-center footer-info"  style="width: 50%">
-			    		<img width="150px" src="{{url('cotizaciones/img/logosantander.png')}}" alt="">
+			    		<img width="150px" src="{{$logo_santander_pdf}}" alt="">
 			    		<p class="txt-medium separacion-5px">REDES ANTICAIDAS S.A DE C.V</p>
 						<p class="txt-medium separacion-5px">CUENTA: 65-50656173-4</p>
 						<p class="txt-medium separacion-5px">CLABE: 014910655065617341</p>
@@ -243,13 +248,23 @@ use App\Productos;
 
 		@foreach($idsproducts_unicos as $ids_productos)
 			<?php 
-			$objProductos = new Productos();
-			$infoProducto = $objProductos
-							->select("*")
-                            ->from("productos AS pro")
-                            ->join("detalle_producto AS dp", "dp.id_producto", "=", "pro.id_producto")
-							->where("pro.id_producto", $ids_productos)
-							->first();
+			if (isset($productosPorId) && isset($productosPorId[(int) $ids_productos])) {
+				$infoProducto = $productosPorId[(int) $ids_productos];
+			} else {
+				$objProductos = new Productos();
+				$infoProducto = $objProductos
+								->select("*")
+	                            ->from("productos AS pro")
+	                            ->join("detalle_producto AS dp", "dp.id_producto", "=", "pro.id_producto")
+								->where("pro.id_producto", $ids_productos)
+								->first();
+			}
+			if (!$infoProducto) {
+				continue;
+			}
+			$img_producto_pdf = !empty($infoProducto->imagen)
+				? \App\Utilidades::obtenerImagenPdf('storage/productos/' . $infoProducto->id_producto . '/' . $infoProducto->imagen)
+				: '';
 			 ?>
 			<div class="page-break"></div>
 	    	<div id="{{$infoProducto->SKU}}" class="row cont-secciones-cotizaciones mt-20">
@@ -260,7 +275,7 @@ use App\Productos;
 				    		<p class="tit-second font-bold separacion-5px">{{$infoProducto->nombre_p}}</p>
 				    	</td>
 				    	<td style="width: 50%" class="col-md-6 text-center">
-				    		<img width="200px" src="{{url('cotizaciones/img/scoregol.jpeg')}}" alt="">
+				    		<img width="200px" src="{{$logo_sg_pdf}}" alt="">
 			  				<p class="text-img txt-medium">¿Sabías que el 80% de los siniestros en construcción se deben a caídas?</p>
 				    	</td>
 	    			</tr>
@@ -283,7 +298,7 @@ use App\Productos;
 					    		 ?>
 					    	</td>
 					    	<td style="width: 50% z-index: 10; text-align: center;" class="col-md-6">
-					    		<img width="300px" src="{{ \App\Utilidades::obtenerImagenBase64('storage/productos/' . $infoProducto->id_producto . '/' . $infoProducto->imagen) }}" alt="">
+					    		@if($img_producto_pdf)<img width="300px" src="{{ $img_producto_pdf }}" alt="">@endif
 					    	</td>
 				    	</tr>
 				    </table>
@@ -298,7 +313,7 @@ use App\Productos;
 				    </div>
 				    <div class="row cont-plantilla">
 				    	<div style="z-index: 10; text-align: center;" class="col-md-12">
-				    		<img width="300px" src="{{ \App\Utilidades::obtenerImagenBase64('storage/productos/' . $infoProducto->id_producto . '/' . $infoProducto->imagen) }}" alt="">
+				    		@if($img_producto_pdf)<img width="300px" src="{{ $img_producto_pdf }}" alt="">@endif
 				    	</div>
 				    </div>
 			    @endif
@@ -315,7 +330,7 @@ use App\Productos;
 				    		
 				    	</td>
 				    	<td class="col-md-6 text-center footer-info"  style="width: 50%">
-				    		<img width="150px" src="{{url('cotizaciones/img/logosantander.png')}}" alt="">
+				    		<img width="150px" src="{{$logo_santander_pdf}}" alt="">
 				    		<p class="txt-medium separacion-5px">REDES ANTICAIDAS S.A DE C.V</p>
 							<p class="txt-medium separacion-5px">CUENTA: 65-50656173-4</p>
 							<p class="txt-medium separacion-5px">CLABE: 014910655065617341</p>

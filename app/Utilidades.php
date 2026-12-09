@@ -403,66 +403,314 @@ class Utilidades
     }
 
     /**
-     * Retorna una imagen en Base64 convirtiendo WebP a JPEG si es necesario,
-     * para asegurar compatibilidad total con DomPDF.
-     * Soporta rutas relativas a public_path() o URLs completas.
+     * Resuelve una ruta relativa a public_path() o URL completa a una ruta absoluta existente en disco.
      *
-     * @param string $ruta_relativa_public Ruta relativa desde public_path() (ej: /storage/...) o URL
-     * @return string Data URI en base64 o string vacío si no existe/falla
+     * @param string $ruta_relativa_public
+     * @return string
      */
-    public static function obtenerImagenBase64($ruta_relativa_public)
+    protected static function resolverRutaPublicaImagen($ruta_relativa_public)
     {
         if (empty($ruta_relativa_public)) {
             return "";
         }
 
-        // Si viene como URL completa (http://...), extraer la ruta interna
         if (strpos($ruta_relativa_public, 'http://') === 0 || strpos($ruta_relativa_public, 'https://') === 0) {
             $parsed = parse_url($ruta_relativa_public, PHP_URL_PATH);
-            $ruta_relativa_public = $parsed ?: $ruta_relativa_public;
+            $ruta_relativa_public = $parsed ? urldecode($parsed) : $ruta_relativa_public;
         }
 
         $path = public_path() . '/' . ltrim($ruta_relativa_public, '/');
+        if (!is_file($path)) {
+            return "";
+        }
 
-        if (!file_exists($path)) {
+        return realpath($path) ?: $path;
+    }
+
+    /**
+     * Devuelve el directorio escribible de caché para imágenes optimizadas de PDF, o null si no es escribible.
+     *
+     * @return string|null
+     */
+    protected static function obtenerDirectorioCacheImagenesPdf()
+    {
+        $dir = storage_path('framework/cache/pdf_images');
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        if (is_dir($dir) && is_writable($dir)) {
+            return realpath($dir) ?: $dir;
+        }
+
+        return null;
+    }
+
+    /**
+     * Crea un recurso GD desde archivo según su tipo real detectado por getimagesize().
+     *
+     * @param string $path
+     * @param int|null $imgType
+     * @return resource|\GdImage|false
+     */
+    protected static function cargarImagenGdDesdeArchivo($path, $imgType = null)
+    {
+        if (!extension_loaded('gd')) {
+            return false;
+        }
+
+        switch ($imgType) {
+            case IMAGETYPE_JPEG:
+                if (function_exists('imagecreatefromjpeg')) {
+                    $img = @imagecreatefromjpeg($path);
+                    if ($img !== false) {
+                        return $img;
+                    }
+                }
+                break;
+            case IMAGETYPE_PNG:
+                if (function_exists('imagecreatefrompng')) {
+                    $img = @imagecreatefrompng($path);
+                    if ($img !== false) {
+                        return $img;
+                    }
+                }
+                break;
+            case IMAGETYPE_GIF:
+                if (function_exists('imagecreatefromgif')) {
+                    $img = @imagecreatefromgif($path);
+                    if ($img !== false) {
+                        return $img;
+                    }
+                }
+                break;
+            case IMAGETYPE_WEBP:
+                if (function_exists('imagecreatefromwebp')) {
+                    $img = @imagecreatefromwebp($path);
+                    if ($img !== false) {
+                        return $img;
+                    }
+                }
+                break;
+        }
+
+        $data = @file_get_contents($path);
+        if (!$data) {
+            return false;
+        }
+
+        return @imagecreatefromstring($data);
+    }
+
+    /**
+     * Guarda una imagen JPEG optimizada en caché de forma atómica.
+     *
+     * @param resource|\GdImage $gdImg
+     * @param string $cacheFile
+     * @param int $quality
+     * @return bool
+     */
+    protected static function guardarJpegCacheAtomico($gdImg, $cacheFile, $quality)
+    {
+        $tmpFile = $cacheFile . '.' . uniqid('tmp_', true) . '.jpg';
+        $ok = @imagejpeg($gdImg, $tmpFile, $quality);
+        if ($ok && is_file($tmpFile) && filesize($tmpFile) > 0) {
+            if (@rename($tmpFile, $cacheFile)) {
+                return true;
+            }
+            @unlink($tmpFile);
+        } elseif (is_file($tmpFile)) {
+            @unlink($tmpFile);
+        }
+
+        return false;
+    }
+
+    /**
+     * Convierte, aplana sobre fondo blanco y redimensiona una imagen a JPEG optimizado para DomPDF,
+     * guardándola en caché en disco para evitar el procesamiento lento de PNG con canal alfa en Cpdf.
+     * Retorna la ruta absoluta local lista para usarse directamente en <img src="..."> de DomPDF.
+     *
+     * @param string $ruta_relativa_public Ruta relativa desde public_path() o URL
+     * @param int $maxDim Dimensión máxima (ancho/alto) en píxeles
+     * @param int $quality Calidad JPEG (1-100)
+     * @return string Ruta local absoluta del archivo JPEG (o imagen original en fallback), o "" si no existe
+     */
+    public static function obtenerImagenPdf($ruta_relativa_public, $maxDim = 1000, $quality = 82)
+    {
+        $path = self::resolverRutaPublicaImagen($ruta_relativa_public);
+        if ($path === "") {
             return "";
         }
 
         try {
+            $info = @getimagesize($path);
+            if ($info === false) {
+                return $path;
+            }
+
+            $srcW = (int) $info[0];
+            $srcH = (int) $info[1];
+            $imgType = (int) $info[2];
+            $fsize = @filesize($path) ?: 0;
+
+            if ($srcW <= 0 || $srcH <= 0) {
+                return $path;
+            }
+
+            // Atajo rápido: si ya es JPEG ligero dentro del límite de dimensiones, usarlo directo sin re-procesar
+            if ($imgType === IMAGETYPE_JPEG && $srcW <= $maxDim && $srcH <= $maxDim && $fsize <= 300000) {
+                return $path;
+            }
+
+            // Para imágenes pequeñas (como códigos QR) usar calidad alta para preservar nitidez
+            $effectiveQuality = ($srcW <= 300 && $srcH <= 300) ? max((int) $quality, 95) : (int) $quality;
+
+            $mtime = @filemtime($path) ?: 0;
+            $cacheDir = self::obtenerDirectorioCacheImagenesPdf();
+            $cacheFile = $cacheDir
+                ? ($cacheDir . '/img_' . md5($path . '|' . $mtime . '|' . $fsize . '|' . $maxDim . '|' . $effectiveQuality) . '.jpg')
+                : null;
+
+            if ($cacheFile && is_file($cacheFile) && filesize($cacheFile) > 0) {
+                return realpath($cacheFile) ?: $cacheFile;
+            }
+
+            if ($cacheFile && extension_loaded('gd')) {
+                $srcImg = self::cargarImagenGdDesdeArchivo($path, $imgType);
+                if ($srcImg !== false) {
+                    $w = imagesx($srcImg);
+                    $h = imagesy($srcImg);
+
+                    if ($w > 0 && $h > 0) {
+                        $scale = ($w > $maxDim || $h > $maxDim) ? min($maxDim / $w, $maxDim / $h) : 1.0;
+                        $nw = max(1, (int) round($w * $scale));
+                        $nh = max(1, (int) round($h * $scale));
+
+                        $dstImg = imagecreatetruecolor($nw, $nh);
+                        $white = imagecolorallocate($dstImg, 255, 255, 255);
+                        imagefilledrectangle($dstImg, 0, 0, $nw, $nh, $white);
+                        imagealphablending($dstImg, true);
+
+                        if ($nw === $w && $nh === $h) {
+                            imagecopy($dstImg, $srcImg, 0, 0, 0, 0, $w, $h);
+                        } else {
+                            imagecopyresampled($dstImg, $srcImg, 0, 0, 0, 0, $nw, $nh, $w, $h);
+                        }
+
+                        if (PHP_VERSION_ID < 80000) {
+                            @imagedestroy($srcImg);
+                        }
+
+                        $saved = self::guardarJpegCacheAtomico($dstImg, $cacheFile, $effectiveQuality);
+
+                        if (PHP_VERSION_ID < 80000) {
+                            @imagedestroy($dstImg);
+                        }
+
+                        if ($saved) {
+                            return realpath($cacheFile) ?: $cacheFile;
+                        }
+                    } elseif (PHP_VERSION_ID < 80000) {
+                        @imagedestroy($srcImg);
+                    }
+                }
+            }
+
+            return $path;
+        } catch (\Exception $e) {
+            return $path;
+        }
+    }
+
+    /**
+     * Retorna una imagen en Base64 optimizada a JPEG (convirtiendo PNG con transparencia, WebP y JPG grandes
+     * y reutilizando caché en disco) para compatibilidad total y alto rendimiento en DomPDF.
+     * Soporta rutas relativas a public_path() o URLs completas.
+     *
+     * @param string $ruta_relativa_public Ruta relativa desde public_path() (ej: /storage/...) o URL
+     * @param int $maxDim Dimensión máxima en píxeles
+     * @param int $quality Calidad JPEG (1-100)
+     * @return string Data URI en base64 o string vacío si no existe/falla
+     */
+    public static function obtenerImagenBase64($ruta_relativa_public, $maxDim = 1000, $quality = 82)
+    {
+        $path = self::resolverRutaPublicaImagen($ruta_relativa_public);
+        if ($path === "") {
+            return "";
+        }
+
+        try {
+            $optimizedPath = self::obtenerImagenPdf($ruta_relativa_public, $maxDim, $quality);
+            if ($optimizedPath !== "" && $optimizedPath !== $path && is_file($optimizedPath)) {
+                $data = @file_get_contents($optimizedPath);
+                if ($data) {
+                    return 'data:image/jpeg;base64,' . base64_encode($data);
+                }
+            }
+
+            $info = @getimagesize($path);
+            $imgType = $info ? (int) $info[2] : 0;
+            $srcW = $info ? (int) $info[0] : 0;
+            $srcH = $info ? (int) $info[1] : 0;
+            $fsize = @filesize($path) ?: 0;
+
+            // Si ya es JPEG compacto, devolver directo
+            if ($imgType === IMAGETYPE_JPEG && $srcW <= $maxDim && $srcH <= $maxDim && $fsize <= 300000) {
+                $data = @file_get_contents($path);
+                return $data ? ('data:image/jpeg;base64,' . base64_encode($data)) : "";
+            }
+
+            // Fallback en memoria si el directorio de caché no fuera escribible
+            if (extension_loaded('gd')) {
+                $srcImg = self::cargarImagenGdDesdeArchivo($path, $imgType);
+                if ($srcImg !== false) {
+                    $w = imagesx($srcImg);
+                    $h = imagesy($srcImg);
+                    if ($w > 0 && $h > 0) {
+                        $scale = ($w > $maxDim || $h > $maxDim) ? min($maxDim / $w, $maxDim / $h) : 1.0;
+                        $nw = max(1, (int) round($w * $scale));
+                        $nh = max(1, (int) round($h * $scale));
+                        $effectiveQuality = ($w <= 300 && $h <= 300) ? max((int) $quality, 95) : (int) $quality;
+
+                        $dstImg = imagecreatetruecolor($nw, $nh);
+                        $white = imagecolorallocate($dstImg, 255, 255, 255);
+                        imagefilledrectangle($dstImg, 0, 0, $nw, $nh, $white);
+                        imagealphablending($dstImg, true);
+
+                        if ($nw === $w && $nh === $h) {
+                            imagecopy($dstImg, $srcImg, 0, 0, 0, 0, $w, $h);
+                        } else {
+                            imagecopyresampled($dstImg, $srcImg, 0, 0, 0, 0, $nw, $nh, $w, $h);
+                        }
+
+                        if (PHP_VERSION_ID < 80000) {
+                            @imagedestroy($srcImg);
+                        }
+
+                        ob_start();
+                        imagejpeg($dstImg, null, $effectiveQuality);
+                        $convertedData = ob_get_clean();
+
+                        if (PHP_VERSION_ID < 80000) {
+                            @imagedestroy($dstImg);
+                        }
+
+                        if ($convertedData) {
+                            return 'data:image/jpeg;base64,' . base64_encode($convertedData);
+                        }
+                    } elseif (PHP_VERSION_ID < 80000) {
+                        @imagedestroy($srcImg);
+                    }
+                }
+            }
+
             $data = @file_get_contents($path);
             if (!$data) {
                 return "";
             }
 
             $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-            // Si es WebP, DomPDF no lo soporta directamente; lo convertimos a JPEG con GD
-            if ($ext === 'webp' && extension_loaded('gd')) {
-                $srcImg = @imagecreatefromstring($data);
-                if ($srcImg !== false) {
-                    $w = imagesx($srcImg);
-                    $h = imagesy($srcImg);
-
-                    if ($w > 0 && $h > 0) {
-                        $dstImg = imagecreatetruecolor($w, $h);
-                        $white = imagecolorallocate($dstImg, 255, 255, 255);
-                        imagefilledrectangle($dstImg, 0, 0, $w, $h, $white);
-                        imagecopy($dstImg, $srcImg, 0, 0, 0, 0, $w, $h);
-
-                        ob_start();
-                        imagejpeg($dstImg, null, 90);
-                        $convertedData = ob_get_clean();
-
-                        if (PHP_VERSION_ID < 80000) {
-                            @imagedestroy($srcImg);
-                            @imagedestroy($dstImg);
-                        }
-
-                        return 'data:image/jpeg;base64,' . base64_encode($convertedData);
-                    }
-                }
-            }
-
             return 'data:image/' . ($ext === 'jpg' ? 'jpeg' : $ext) . ';base64,' . base64_encode($data);
         } catch (\Exception $e) {
             return "";
@@ -470,12 +718,133 @@ class Utilidades
     }
 
     /**
-     * Retorna el banner para la cotización en Base64.
-     * Si la imagen es horizontal (estándar ~4:1 o un poco más alta ~2:1), mantiene sus dimensiones completas
-     * a ancho total (100% del contenedor), sin bordes blancos laterales ni deformaciones.
-     * Sólo si la altura resultante a ancho completo excedería el espacio vertical disponible de la página ($maxHeightPt),
-     * se recorta proporcionalmente (cover centrado) para garantizar que no desborde la página del PDF.
-     * También convierte WebP y PNG con transparencia a JPEG sobre fondo blanco para compatibilidad con DomPDF.
+     * Genera (y cachea en disco) la versión JPEG optimizada del banner para cotización PDF.
+     * Mantiene proporciones completas cuando no excede $maxHeightPt, o aplica recorte cover centrado
+     * cuando desbordaría la página 1. Retorna la ruta local absoluta para DomPDF.
+     *
+     * @param string $ruta_relativa_public Ruta relativa desde public_path() o URL
+     * @param float|int $maxHeightPt Altura máxima permitida en puntos antes de recortar (default: 320)
+     * @param float|int $pageWidthPt Ancho útil de la página en puntos (default: 540)
+     * @param int $maxWidthPx Ancho máximo en píxeles para la imagen final
+     * @param int $quality Calidad JPEG
+     * @return string Ruta local absoluta o string vacío si no existe
+     */
+    public static function obtenerBannerCotizacionPdf($ruta_relativa_public, $maxHeightPt = 320, $pageWidthPt = 540, $maxWidthPx = 1200, $quality = 85)
+    {
+        $path = self::resolverRutaPublicaImagen($ruta_relativa_public);
+        if ($path === "") {
+            return "";
+        }
+
+        try {
+            $info = @getimagesize($path);
+            if ($info === false) {
+                return $path;
+            }
+
+            $srcW = (int) $info[0];
+            $srcH = (int) $info[1];
+            $imgType = (int) $info[2];
+            $fsize = @filesize($path) ?: 0;
+
+            if ($srcW <= 0 || $srcH <= 0) {
+                return $path;
+            }
+
+            $naturalHeightPt = $pageWidthPt * ($srcH / $srcW);
+            $needsCrop = ($naturalHeightPt > $maxHeightPt);
+
+            // Atajo rápido: JPEG ligero que no excede altura ni ancho máximo
+            if (!$needsCrop && $imgType === IMAGETYPE_JPEG && $srcW <= $maxWidthPx && $fsize <= 350000) {
+                return $path;
+            }
+
+            $mtime = @filemtime($path) ?: 0;
+            $cacheDir = self::obtenerDirectorioCacheImagenesPdf();
+            $cacheKey = 'banner|' . $path . '|' . $mtime . '|' . $fsize . '|'
+                . ($needsCrop ? round((float) $maxHeightPt, 2) : 'nocrop') . '|'
+                . round((float) $pageWidthPt, 2) . '|' . $maxWidthPx . '|' . $quality;
+            $cacheFile = $cacheDir ? ($cacheDir . '/banner_' . md5($cacheKey) . '.jpg') : null;
+
+            if ($cacheFile && is_file($cacheFile) && filesize($cacheFile) > 0) {
+                return realpath($cacheFile) ?: $cacheFile;
+            }
+
+            if ($cacheFile && extension_loaded('gd')) {
+                $srcImg = self::cargarImagenGdDesdeArchivo($path, $imgType);
+                if ($srcImg !== false) {
+                    $w = imagesx($srcImg);
+                    $h = imagesy($srcImg);
+
+                    if ($w > 0 && $h > 0) {
+                        if (!$needsCrop) {
+                            $targetW = min($maxWidthPx, $w);
+                            $targetH = max(1, (int) round($h * ($targetW / $w)));
+
+                            $dstImg = imagecreatetruecolor($targetW, $targetH);
+                            $white = imagecolorallocate($dstImg, 255, 255, 255);
+                            imagefilledrectangle($dstImg, 0, 0, $targetW, $targetH, $white);
+                            imagealphablending($dstImg, true);
+
+                            if ($targetW === $w && $targetH === $h) {
+                                imagecopy($dstImg, $srcImg, 0, 0, 0, 0, $w, $h);
+                            } else {
+                                imagecopyresampled($dstImg, $srcImg, 0, 0, 0, 0, $targetW, $targetH, $w, $h);
+                            }
+                        } else {
+                            $targetRatio = $pageWidthPt / $maxHeightPt;
+                            $srcRatio = $w / $h;
+
+                            $targetW = min($maxWidthPx, max(750, $w));
+                            $targetH = max(1, (int) round($targetW / $targetRatio));
+
+                            $dstImg = imagecreatetruecolor($targetW, $targetH);
+                            $white = imagecolorallocate($dstImg, 255, 255, 255);
+                            imagefilledrectangle($dstImg, 0, 0, $targetW, $targetH, $white);
+                            imagealphablending($dstImg, true);
+
+                            if ($srcRatio > $targetRatio) {
+                                $cropH = $h;
+                                $cropW = (int) round($h * $targetRatio);
+                                $srcX = (int) round(($w - $cropW) / 2);
+                                $srcY = 0;
+                            } else {
+                                $cropW = $w;
+                                $cropH = (int) round($w / $targetRatio);
+                                $srcX = 0;
+                                $srcY = (int) round(($h - $cropH) / 2);
+                            }
+
+                            imagecopyresampled($dstImg, $srcImg, 0, 0, $srcX, $srcY, $targetW, $targetH, $cropW, $cropH);
+                        }
+
+                        if (PHP_VERSION_ID < 80000) {
+                            @imagedestroy($srcImg);
+                        }
+
+                        $saved = self::guardarJpegCacheAtomico($dstImg, $cacheFile, (int) $quality);
+
+                        if (PHP_VERSION_ID < 80000) {
+                            @imagedestroy($dstImg);
+                        }
+
+                        if ($saved) {
+                            return realpath($cacheFile) ?: $cacheFile;
+                        }
+                    } elseif (PHP_VERSION_ID < 80000) {
+                        @imagedestroy($srcImg);
+                    }
+                }
+            }
+
+            return $path;
+        } catch (\Exception $e) {
+            return $path;
+        }
+    }
+
+    /**
+     * Retorna el banner para la cotización en Base64 (reutilizando caché optimizado en disco).
      *
      * @param string $ruta_relativa_public Ruta relativa desde public_path() o URL
      * @param float|int $maxHeightPt Altura máxima permitida en puntos antes de recortar (default: 320)
@@ -484,103 +853,94 @@ class Utilidades
      */
     public static function obtenerBannerCotizacionBase64($ruta_relativa_public, $maxHeightPt = 320, $pageWidthPt = 540)
     {
-        if (empty($ruta_relativa_public)) {
-            return "";
-        }
-
-        if (strpos($ruta_relativa_public, 'http://') === 0 || strpos($ruta_relativa_public, 'https://') === 0) {
-            $parsed = parse_url($ruta_relativa_public, PHP_URL_PATH);
-            $ruta_relativa_public = $parsed ?: $ruta_relativa_public;
-        }
-
-        $path = public_path() . '/' . ltrim($ruta_relativa_public, '/');
-        if (!file_exists($path)) {
+        $path = self::resolverRutaPublicaImagen($ruta_relativa_public);
+        if ($path === "") {
             return "";
         }
 
         try {
+            $optimizedPath = self::obtenerBannerCotizacionPdf($ruta_relativa_public, $maxHeightPt, $pageWidthPt);
+            if ($optimizedPath !== "" && $optimizedPath !== $path && is_file($optimizedPath)) {
+                $data = @file_get_contents($optimizedPath);
+                if ($data) {
+                    return 'data:image/jpeg;base64,' . base64_encode($data);
+                }
+            }
+
+            $info = @getimagesize($path);
+            $imgType = $info ? (int) $info[2] : 0;
+            $srcW = $info ? (int) $info[0] : 0;
+            $srcH = $info ? (int) $info[1] : 0;
+
+            if ($srcW > 0 && $srcH > 0) {
+                $naturalHeightPt = $pageWidthPt * ($srcH / $srcW);
+                $needsCrop = ($naturalHeightPt > $maxHeightPt);
+
+                if (!$needsCrop && $imgType === IMAGETYPE_JPEG && $srcW <= 1200) {
+                    $data = @file_get_contents($path);
+                    return $data ? ('data:image/jpeg;base64,' . base64_encode($data)) : "";
+                }
+
+                // Fallback en memoria si el directorio de caché no es escribible
+                if (extension_loaded('gd')) {
+                    $srcImg = self::cargarImagenGdDesdeArchivo($path, $imgType);
+                    if ($srcImg !== false) {
+                        if (!$needsCrop) {
+                            $targetW = min(1200, $srcW);
+                            $targetH = max(1, (int) round($srcH * ($targetW / $srcW)));
+                            $dstImg = imagecreatetruecolor($targetW, $targetH);
+                            $white = imagecolorallocate($dstImg, 255, 255, 255);
+                            imagefilledrectangle($dstImg, 0, 0, $targetW, $targetH, $white);
+                            imagealphablending($dstImg, true);
+                            imagecopyresampled($dstImg, $srcImg, 0, 0, 0, 0, $targetW, $targetH, $srcW, $srcH);
+                        } else {
+                            $targetRatio = $pageWidthPt / $maxHeightPt;
+                            $srcRatio = $srcW / $srcH;
+                            $targetW = min(1200, max(750, $srcW));
+                            $targetH = max(1, (int) round($targetW / $targetRatio));
+                            $dstImg = imagecreatetruecolor($targetW, $targetH);
+                            $white = imagecolorallocate($dstImg, 255, 255, 255);
+                            imagefilledrectangle($dstImg, 0, 0, $targetW, $targetH, $white);
+                            imagealphablending($dstImg, true);
+                            if ($srcRatio > $targetRatio) {
+                                $cropH = $srcH;
+                                $cropW = (int) round($srcH * $targetRatio);
+                                $srcX = (int) round(($srcW - $cropW) / 2);
+                                $srcY = 0;
+                            } else {
+                                $cropW = $srcW;
+                                $cropH = (int) round($srcW / $targetRatio);
+                                $srcX = 0;
+                                $srcY = (int) round(($srcH - $cropH) / 2);
+                            }
+                            imagecopyresampled($dstImg, $srcImg, 0, 0, $srcX, $srcY, $targetW, $targetH, $cropW, $cropH);
+                        }
+
+                        if (PHP_VERSION_ID < 80000) {
+                            @imagedestroy($srcImg);
+                        }
+
+                        ob_start();
+                        imagejpeg($dstImg, null, 85);
+                        $convertedData = ob_get_clean();
+
+                        if (PHP_VERSION_ID < 80000) {
+                            @imagedestroy($dstImg);
+                        }
+
+                        if ($convertedData) {
+                            return 'data:image/jpeg;base64,' . base64_encode($convertedData);
+                        }
+                    }
+                }
+            }
+
             $data = @file_get_contents($path);
             if (!$data) {
                 return "";
             }
 
             $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-            if (extension_loaded('gd')) {
-                $srcImg = @imagecreatefromstring($data);
-                if ($srcImg !== false) {
-                    $srcW = imagesx($srcImg);
-                    $srcH = imagesy($srcImg);
-
-                    if ($srcW > 0 && $srcH > 0) {
-                        // Altura que ocuparía en la página al 100% de ancho
-                        $naturalHeightPt = $pageWidthPt * ($srcH / $srcW);
-
-                        // Si la altura natural no excede el límite seguro de la página,
-                        // no recortamos: se conserva completo y a ancho total
-                        if ($naturalHeightPt <= $maxHeightPt) {
-                            if ($ext === 'jpg' || $ext === 'jpeg') {
-                                if (PHP_VERSION_ID < 80000) { @imagedestroy($srcImg); }
-                                return 'data:image/jpeg;base64,' . base64_encode($data);
-                            }
-
-                            // Si es WebP o PNG, convertir a JPEG sobre fondo blanco para DomPDF
-                            $dstImg = imagecreatetruecolor($srcW, $srcH);
-                            $white = imagecolorallocate($dstImg, 255, 255, 255);
-                            imagefilledrectangle($dstImg, 0, 0, $srcW, $srcH, $white);
-                            imagecopy($dstImg, $srcImg, 0, 0, 0, 0, $srcW, $srcH);
-
-                            ob_start();
-                            imagejpeg($dstImg, null, 90);
-                            $convertedData = ob_get_clean();
-
-                            if (PHP_VERSION_ID < 80000) {
-                                @imagedestroy($srcImg);
-                                @imagedestroy($dstImg);
-                            }
-                            return 'data:image/jpeg;base64,' . base64_encode($convertedData);
-                        }
-
-                        // Si excede el tamaño seguro de la página, recortar con cover centrado
-                        // al alto máximo permitido para evitar desbordar la página del PDF
-                        $targetRatio = $pageWidthPt / $maxHeightPt;
-                        $srcRatio = $srcW / $srcH;
-
-                        $targetW = min(1200, max(750, $srcW));
-                        $targetH = (int)round($targetW / $targetRatio);
-
-                        $dstImg = imagecreatetruecolor($targetW, $targetH);
-                        $white = imagecolorallocate($dstImg, 255, 255, 255);
-                        imagefilledrectangle($dstImg, 0, 0, $targetW, $targetH, $white);
-
-                        if ($srcRatio > $targetRatio) {
-                            $cropH = $srcH;
-                            $cropW = (int)round($srcH * $targetRatio);
-                            $srcX = (int)round(($srcW - $cropW) / 2);
-                            $srcY = 0;
-                        } else {
-                            $cropW = $srcW;
-                            $cropH = (int)round($srcW / $targetRatio);
-                            $srcX = 0;
-                            $srcY = (int)round(($srcH - $cropH) / 2);
-                        }
-
-                        imagecopyresampled($dstImg, $srcImg, 0, 0, $srcX, $srcY, $targetW, $targetH, $cropW, $cropH);
-
-                        ob_start();
-                        imagejpeg($dstImg, null, 88);
-                        $croppedData = ob_get_clean();
-
-                        if (PHP_VERSION_ID < 80000) {
-                            @imagedestroy($srcImg);
-                            @imagedestroy($dstImg);
-                        }
-
-                        return 'data:image/jpeg;base64,' . base64_encode($croppedData);
-                    }
-                }
-            }
-
             return 'data:image/' . ($ext === 'jpg' ? 'jpeg' : $ext) . ';base64,' . base64_encode($data);
         } catch (\Exception $e) {
             return "";

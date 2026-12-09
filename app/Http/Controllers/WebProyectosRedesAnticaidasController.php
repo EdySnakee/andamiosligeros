@@ -253,36 +253,135 @@ class WebProyectosRedesAnticaidasController extends Controller
     {
         $cotizacionesRedes = Cotizaciones::where("ruta_encrypt", $request->ruta_encrypt)->first();
         if (!empty($cotizacionesRedes->id_cotizacion)) {
-            $DetalleCotizaciones = DetalleCotizaciones::where("id_cotizacion", $cotizacionesRedes->id_cotizacion)->get();
-            $infoCliente = Clientes::where("idcl", $cotizacionesRedes->id_cliente)->first();
-            foreach ($DetalleCotizaciones as $key) {
-                # code...
-                $infoProducto = Productos::where("id_producto", $key->id_producto)->first();
-                $idsproductos[] = $infoProducto->id_producto;
-            }
+            $vistasPorGiro = [
+                'ra' => 'app_redes/modulos/cotizador/crea_pdf/crea_pdf_ra',
+                'sg' => 'app_redes/modulos/cotizador/crea_pdf/crea_pdf_sg',
+                'al' => 'app_redes/modulos/cotizador/crea_pdf/crea_pdf_al',
+                'rp' => 'app_redes/modulos/cotizador/crea_pdf/crea_pdf_rp',
+            ];
 
-            $idsproducts_unicos = array_unique($idsproductos);
-
-            $nombre_archivo_pdf = $cotizacionesRedes->cod_cotizacion . "-" . $cotizacionesRedes->fecha;
-
-            if (!empty($cotizacionesRedes->giro_empresa) and $cotizacionesRedes->giro_empresa == 'ra') {
-
-                $pdf = \PDF::loadView('app_redes/modulos/cotizador/crea_pdf/crea_pdf_ra', ["infoCliente" => $infoCliente, "DetalleCotizaciones" => $DetalleCotizaciones, "cotizacionesRedes" => $cotizacionesRedes, "idsproducts_unicos" => $idsproducts_unicos]);
-                return $pdf->download($nombre_archivo_pdf . '.pdf');
-                //return view('app_redes/modulos/cotizador/crea_pdf/crea_pdf_ra', compact("cotizacionesRedes","DetalleCotizaciones", "infoCliente", "idsproducts_unicos"));
-
-            } elseif (!empty($cotizacionesRedes->giro_empresa) and $cotizacionesRedes->giro_empresa == 'sg') {
-                $pdf = \PDF::loadView('app_redes/modulos/cotizador/crea_pdf/crea_pdf_sg', ["infoCliente" => $infoCliente, "DetalleCotizaciones" => $DetalleCotizaciones, "cotizacionesRedes" => $cotizacionesRedes, "idsproducts_unicos" => $idsproducts_unicos]);
-                return $pdf->download($nombre_archivo_pdf . '.pdf');
-            } elseif (!empty($cotizacionesRedes->giro_empresa) and $cotizacionesRedes->giro_empresa == 'al') {
-                $pdf = \PDF::loadView('app_redes/modulos/cotizador/crea_pdf/crea_pdf_al', ["infoCliente" => $infoCliente, "DetalleCotizaciones" => $DetalleCotizaciones, "cotizacionesRedes" => $cotizacionesRedes, "idsproducts_unicos" => $idsproducts_unicos]);
-                return $pdf->download($nombre_archivo_pdf . '.pdf');
-            } elseif (!empty($cotizacionesRedes->giro_empresa) and $cotizacionesRedes->giro_empresa == 'rp') {
-                $pdf = \PDF::loadView('app_redes/modulos/cotizador/crea_pdf/crea_pdf_rp', ["infoCliente" => $infoCliente, "DetalleCotizaciones" => $DetalleCotizaciones, "cotizacionesRedes" => $cotizacionesRedes, "idsproducts_unicos" => $idsproducts_unicos]);
-                return $pdf->download($nombre_archivo_pdf . '.pdf');
-            } else {
+            $giro = !empty($cotizacionesRedes->giro_empresa) ? $cotizacionesRedes->giro_empresa : '';
+            if (!isset($vistasPorGiro[$giro])) {
                 return "SIN PDF CONFIGURADO";
             }
+
+            $DetalleCotizaciones = DetalleCotizaciones::where("id_cotizacion", $cotizacionesRedes->id_cotizacion)->get();
+            $infoCliente = Clientes::where("idcl", $cotizacionesRedes->id_cliente)->first();
+
+            $idsproductos = [];
+            foreach ($DetalleCotizaciones as $key) {
+                if (!empty($key->id_producto)) {
+                    $idsproductos[] = (int) $key->id_producto;
+                }
+            }
+            $idsproducts_unicos = array_values(array_unique($idsproductos));
+
+            // Precarga en una sola consulta los productos y su detalle (evita N+1 en las plantillas PDF)
+            $productosPorId = [];
+            if (!empty($idsproducts_unicos)) {
+                $rowsProductos = Productos::join('detalle_producto', 'detalle_producto.id_producto', '=', 'productos.id_producto')
+                    ->whereIn('productos.id_producto', $idsproducts_unicos)
+                    ->select('productos.*', 'detalle_producto.*')
+                    ->get();
+                foreach ($rowsProductos as $prodRow) {
+                    $productosPorId[(int) $prodRow->id_producto] = $prodRow;
+                }
+            }
+
+            $vistaPdf = $vistasPorGiro[$giro];
+            $nombre_archivo_pdf = $cotizacionesRedes->cod_cotizacion . "-" . $cotizacionesRedes->fecha;
+            $nombreDescarga = $nombre_archivo_pdf . '.pdf';
+
+            // Caché en disco del PDF generado, invalidado automáticamente ante cualquier cambio
+            // en la cotización, cliente, productos, imágenes o plantilla Blade
+            $cacheDir = storage_path('framework/cache/pdf_cotizaciones');
+            if (!is_dir($cacheDir)) {
+                @mkdir($cacheDir, 0775, true);
+            }
+
+            $cacheFile = null;
+            if (is_dir($cacheDir) && is_writable($cacheDir)) {
+                $archivosHuella = [
+                    'vista' => resource_path('views/' . $vistaPdf . '.blade.php'),
+                    'bbva'  => resource_path('views/app_redes/modulos/cotizador/crea_pdf/datos_pago_bbva_pdf.blade.php'),
+                    'qr'    => public_path('storage/qrs_cotizaciones/' . $cotizacionesRedes->id_cotizacion . '.png'),
+                ];
+                $huellaArchivos = [];
+                foreach ($archivosHuella as $clave => $rutaArchivo) {
+                    $huellaArchivos[$clave] = is_file($rutaArchivo)
+                        ? (@filemtime($rutaArchivo) . ':' . @filesize($rutaArchivo))
+                        : null;
+                }
+
+                $productosFingerprint = [];
+                foreach ($idsproducts_unicos as $pid) {
+                    if (isset($productosPorId[$pid])) {
+                        $prod = $productosPorId[$pid];
+                        $imgRuta = !empty($prod->imagen)
+                            ? public_path('storage/productos/' . $prod->id_producto . '/' . $prod->imagen)
+                            : '';
+                        $banRuta = !empty($prod->banner)
+                            ? public_path('storage/productos/banners/' . $prod->banner)
+                            : '';
+                        $productosFingerprint[$pid] = [
+                            'data' => $prod->toArray(),
+                            'img'  => ($imgRuta && is_file($imgRuta)) ? (@filemtime($imgRuta) . ':' . @filesize($imgRuta)) : null,
+                            'ban'  => ($banRuta && is_file($banRuta)) ? (@filemtime($banRuta) . ':' . @filesize($banRuta)) : null,
+                        ];
+                    }
+                }
+
+                $fingerprint = [
+                    'v'         => 1,
+                    'giro'      => $giro,
+                    'coti'      => $cotizacionesRedes->toArray(),
+                    'cliente'   => $infoCliente ? $infoCliente->toArray() : null,
+                    'detalles'  => $DetalleCotizaciones->toArray(),
+                    'productos' => $productosFingerprint,
+                    'archivos'  => $huellaArchivos,
+                ];
+
+                $hash = md5(serialize($fingerprint));
+                $cacheFile = $cacheDir . '/coti_' . $cotizacionesRedes->id_cotizacion . '_' . $hash . '.pdf';
+
+                if (is_file($cacheFile) && filesize($cacheFile) > 0) {
+                    return response()->download($cacheFile, $nombreDescarga, [
+                        'Content-Type' => 'application/pdf',
+                    ]);
+                }
+            }
+
+            $pdf = \PDF::loadView($vistaPdf, [
+                "infoCliente" => $infoCliente,
+                "DetalleCotizaciones" => $DetalleCotizaciones,
+                "cotizacionesRedes" => $cotizacionesRedes,
+                "idsproducts_unicos" => $idsproducts_unicos,
+                "productosPorId" => $productosPorId,
+            ]);
+
+            $pdfBinary = $pdf->output();
+
+            if ($cacheFile !== null && !empty($pdfBinary)) {
+                $tmpPdf = $cacheFile . '.' . uniqid('tmp_', true);
+                if (@file_put_contents($tmpPdf, $pdfBinary) !== false) {
+                    if (@rename($tmpPdf, $cacheFile)) {
+                        // Limpiar versiones obsoletas en caché de esta misma cotización
+                        foreach (glob($cacheDir . '/coti_' . $cotizacionesRedes->id_cotizacion . '_*.pdf') ?: [] as $oldFile) {
+                            if ($oldFile !== $cacheFile) {
+                                @unlink($oldFile);
+                            }
+                        }
+                    } else {
+                        @unlink($tmpPdf);
+                    }
+                }
+            }
+
+            return response($pdfBinary, 200, [
+                'Content-Type'        => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . $nombreDescarga . '"',
+                'Content-Length'      => strlen($pdfBinary),
+            ]);
         } else {
             return Redirect::to('/');
         }
