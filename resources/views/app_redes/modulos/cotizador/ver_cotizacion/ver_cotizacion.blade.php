@@ -677,15 +677,45 @@
         }
 
         .loader-desc {
-            color: #555;
-            font-size: 16px;
-            margin-bottom: 10px;
+            color: #1a4189;
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 8px;
             line-height: 1.4;
+            min-height: 24px;
+            transition: opacity 0.18s ease;
         }
 
         .loader-subtext {
-            color: #888;
-            font-size: 14px;
+            color: #64748b;
+            font-size: 13.5px;
+            margin-bottom: 18px;
+            min-height: 20px;
+        }
+
+        .loader-steps {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .loader-step-dot {
+            height: 6px;
+            width: 28px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            transition: background-color 0.25s ease, width 0.25s ease;
+        }
+
+        .loader-step-dot.is-active {
+            background: #1a4189;
+            width: 38px;
+        }
+
+        .loader-step-dot.is-done {
+            background: #f2bc1c;
         }
 
         /* Spinner Gradiente (Azul a Verde) */
@@ -733,8 +763,13 @@
             <div class="loader-close" id="btn-close-loader">&times;</div>
             <img width="220px" src="{{ $ruta_logo }}" alt="Logo">
             <div class="spinner-gradient"></div>
-            <div class="loader-desc">Estamos generando tu cotización para ser descargada.</div>
-            <div class="loader-subtext">Esto puede tomar 5-10 segundos aproximadamente.</div>
+            <div class="loader-desc" id="pdf-loader-phase">Preparando cotización segura...</div>
+            <div class="loader-subtext" id="pdf-loader-subtext">Validando datos de tu cotización</div>
+            <div class="loader-steps" aria-hidden="true">
+                <span class="loader-step-dot is-active" data-step="1"></span>
+                <span class="loader-step-dot" data-step="2"></span>
+                <span class="loader-step-dot" data-step="3"></span>
+            </div>
         </div>
     </div>
     <div class="row-flex">
@@ -1149,23 +1184,80 @@
             const botonesPdf = document.querySelectorAll('.btn-pdf');
             const loader = document.getElementById('pdf-loader-overlay');
             const closeBtn = document.getElementById('btn-close-loader');
+            const phaseEl = document.getElementById('pdf-loader-phase');
+            const subtextEl = document.getElementById('pdf-loader-subtext');
+            const stepDots = loader ? loader.querySelectorAll('.loader-step-dot') : [];
+            let phaseTimers = [];
+
+            const LOADER_PHASES = [
+                {
+                    step: 1,
+                    title: 'Preparando cotización segura...',
+                    sub: 'Validando datos de tu cotización'
+                },
+                {
+                    step: 2,
+                    title: 'Conectando con el servidor...',
+                    sub: 'Generando tu documento PDF'
+                },
+                {
+                    step: 3,
+                    title: 'Descargando...',
+                    sub: 'Guardando tu cotización en el dispositivo'
+                }
+            ];
+
+            function clearPhaseTimers() {
+                phaseTimers.forEach(function(timerId) {
+                    clearTimeout(timerId);
+                });
+                phaseTimers = [];
+            }
+
+            function setLoaderPhase(phaseIndex) {
+                const phase = LOADER_PHASES[phaseIndex] || LOADER_PHASES[0];
+                if (phaseEl) phaseEl.textContent = phase.title;
+                if (subtextEl) subtextEl.textContent = phase.sub;
+                stepDots.forEach(function(dot, idx) {
+                    const stepNum = idx + 1;
+                    dot.classList.remove('is-active', 'is-done');
+                    if (stepNum < phase.step) {
+                        dot.classList.add('is-done');
+                    } else if (stepNum === phase.step) {
+                        dot.classList.add('is-active');
+                    }
+                });
+            }
 
             // Función para ocultar loader
             function hideLoader() {
-                loader.style.display = 'none';
+                clearPhaseTimers();
+                if (loader) loader.style.display = 'none';
             }
             if (closeBtn) closeBtn.addEventListener('click', hideLoader);
 
             botonesPdf.forEach(function(btn) {
                 btn.addEventListener('click', function(e) {
                     e.preventDefault();
+                    clearPhaseTimers();
+                    setLoaderPhase(0);
                     loader.style.display = 'flex'; // Mostrar loader
 
+                    // Fase 2: Conectando con el servidor
+                    phaseTimers.push(setTimeout(function() {
+                        setLoaderPhase(1);
+                    }, 350));
+
                     const url = this.getAttribute('href');
+                    let downloadAbortedByUser = false;
 
                     fetch(url)
                         .then(response => {
                             if (response.status !== 200) throw new Error('Error en descarga');
+
+                            // Fase 3: Descargando
+                            clearPhaseTimers();
+                            setLoaderPhase(2);
 
                             // INTELIGENCIA: Extraer el nombre real que envió el servidor
                             let filename = 'cotizacion.pdf'; // Nombre por defecto porsiaca
@@ -1189,6 +1281,11 @@
                             blob,
                             filename
                         }) => {
+                            if (loader.style.display === 'none') {
+                                downloadAbortedByUser = true;
+                            }
+                            if (downloadAbortedByUser) return;
+
                             // Crear descarga con el nombre obtenido
                             const downloadUrl = window.URL.createObjectURL(blob);
                             const link = document.createElement('a');
@@ -1198,10 +1295,10 @@
                             document.body.appendChild(link);
                             link.click();
 
-                            // Limpiar y cerrar loader
+                            // Limpiar y cerrar loader brevemente tras mostrar "Descargando..."
                             link.parentNode.removeChild(link);
                             window.URL.revokeObjectURL(downloadUrl);
-                            hideLoader();
+                            phaseTimers.push(setTimeout(hideLoader, 250));
                         })
                         .catch(error => {
                             console.error(error);
