@@ -76,7 +76,32 @@
         color: #111827;
     }
 
+    #whatsapp_widget {
+        position: relative;
+        overflow: visible !important;
+    }
+
+    .al-wa-santa-hat {
+        position: absolute;
+        top: -24px;
+        right: -12px;
+        width: 74px !important;
+        height: 54px !important;
+        max-width: none !important;
+        transform: rotate(18deg);
+        transform-origin: center bottom;
+        pointer-events: none;
+        z-index: 3;
+        filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.32));
+    }
+
     @media (max-width: 599px) {
+        .al-wa-santa-hat {
+            width: 68px !important;
+            height: 50px !important;
+            top: -22px;
+            right: -10px;
+        }
         .social-whats-footer {
             right: 12px;
             bottom: 14px;
@@ -109,6 +134,17 @@
     <a href="https://api.whatsapp.com/send/?phone=525519484708&text=Hola,+vengo+de+la+p%C3%A1gina+web+de+Andamios+Ligeros+y+me+interesa+la+promoci%C3%B3n+de+env%C3%ADo+gratis.&app_absent=0"
        id="whatsapp_widget" class="whatsapp_widget_big" style="width:80px; height:80px;" target="_blank" rel="noopener"
        title="Solicitar promoción de envío gratis por WhatsApp">
+        <svg class="al-wa-santa-hat" viewBox="0 0 80 58" fill="none" aria-hidden="true">
+            <!-- Gorro rojo ancho -->
+            <path d="M10 39 C14 14, 38 4, 62 12 C68 14, 71 21, 66 26 C57 22, 52 27, 54 39 Z" fill="#dc2626" stroke="#991b1b" stroke-width="1.6" stroke-linejoin="round"/>
+            <!-- Sombra suave en pliegue -->
+            <path d="M44 13 C55 12, 62 17, 60 23" stroke="#b91c1c" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+            <!-- Pompón blanco -->
+            <circle cx="69" cy="23" r="6.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+            <!-- Franja blanca ancha de peluche -->
+            <rect x="4" y="36" width="54" height="13" rx="6.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+            <path d="M11 42.5 H51" stroke="#f1f5f9" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
         <img src="{{url('web/img/icon_whatsApp.png')}}" alt="whatsapp icon" id="icon_whatsapp_widget">
     </a>
 </div>

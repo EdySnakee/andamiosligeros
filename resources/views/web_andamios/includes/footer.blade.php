@@ -1,3 +1,30 @@
+<style>
+    .sub-footer {
+        position: relative;
+        padding-bottom: 28px !important;
+        overflow: hidden;
+    }
+
+    .al-footer-snowcap {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 22px;
+        pointer-events: none;
+        z-index: 2;
+        display: block;
+    }
+
+    @media (max-width: 767px) {
+        .sub-footer {
+            padding-bottom: 20px !important;
+        }
+        .al-footer-snowcap {
+            height: 15px;
+        }
+    }
+</style>
 <div class="contacto" id="contacto">
     <div class="contenido-f">
         <div class="grid-flex f-wrapper pb5">
@@ -194,5 +221,20 @@
                 </div>
             </div>
         </div>
+        <svg class="al-footer-snowcap" viewBox="0 0 1440 32" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+                <linearGradient id="alSnowBackGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.65"/>
+                    <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.4"/>
+                </linearGradient>
+                <linearGradient id="alSnowFrontGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#ffffff"/>
+                    <stop offset="55%" stop-color="#e8f2ff"/>
+                    <stop offset="100%" stop-color="#bfdbfe"/>
+                </linearGradient>
+            </defs>
+            <path d="M0,32 L0,17 C90,5 180,22 275,13 C370,4 455,21 555,12 C655,4 745,22 845,13 C940,5 1035,23 1135,14 C1230,6 1325,21 1440,10 L1440,32 Z" fill="url(#alSnowBackGrad)"></path>
+            <path d="M0,32 L0,22 C90,11 180,26 275,18 C370,9 455,25 555,17 C655,9 745,26 845,18 C940,10 1035,26 1135,19 C1230,11 1325,25 1440,15 L1440,32 Z" fill="url(#alSnowFrontGrad)" stroke="#93c5fd" stroke-width="1" stroke-opacity="0.6"></path>
+        </svg>
     </div>
 </div>

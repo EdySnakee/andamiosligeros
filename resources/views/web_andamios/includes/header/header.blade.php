@@ -5,16 +5,34 @@
 @include('web_andamios.includes.header.js_header')
 <header class="andamios-header" id="navbar">
     {{-- CINTILLA FIJA DE PROMOCIÓN ENVÍO GRATIS --}}
-    <a href="https://api.whatsapp.com/send/?phone=525519484708&text=Hola,+vengo+de+la+p%C3%A1gina+web+de+Andamios+Ligeros+y+me+interesa+la+promoci%C3%B3n+de+env%C3%ADo+gratis.&app_absent=0"
-       target="_blank" rel="noopener" class="al-promo-topbar" aria-label="Solicitar promoción de envío gratis por WhatsApp">
-        <span class="al-promo-topbar__inner">
-            <span class="al-promo-topbar__badge">&#128666; PROMOCIÓN</span>
-            <span class="al-promo-topbar__text">¡Tenemos <strong>ENVÍO GRATIS</strong> por tiempo limitado!</span>
-            <span class="al-promo-topbar__cta">
-                <i class="fa fa-whatsapp" aria-hidden="true"></i> Solicítalo por WhatsApp &rarr;
+    <div class="al-promo-topbar-wrap">
+        <a href="https://api.whatsapp.com/send/?phone=525519484708&text=Hola,+vengo+de+la+p%C3%A1gina+web+de+Andamios+Ligeros+y+me+interesa+la+promoci%C3%B3n+de+env%C3%ADo+gratis.&app_absent=0"
+           target="_blank" rel="noopener" class="al-promo-topbar" aria-label="Solicitar promoción de envío gratis por WhatsApp">
+            <svg class="al-topbar-lights" width="100%" height="14" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <pattern id="alTopbarLightsPattern" width="144" height="14" patternUnits="userSpaceOnUse">
+                        <path d="M0,1 Q36,9 72,1 Q108,9 144,1" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>
+                        <circle class="al-garland-bulb-a" cx="18" cy="6.5" r="4.2" fill="rgba(255,221,87,0.28)"/>
+                        <circle class="al-garland-bulb-a" cx="18" cy="6.5" r="2.3" fill="#ffdd57"/>
+                        <circle class="al-garland-bulb-b" cx="54" cy="6.5" r="4.2" fill="rgba(248,113,113,0.28)"/>
+                        <circle class="al-garland-bulb-b" cx="54" cy="6.5" r="2.3" fill="#f87171"/>
+                        <circle class="al-garland-bulb-a" cx="90" cy="6.5" r="4.2" fill="rgba(74,222,128,0.28)"/>
+                        <circle class="al-garland-bulb-a" cx="90" cy="6.5" r="2.3" fill="#4ade80"/>
+                        <circle class="al-garland-bulb-b" cx="126" cy="6.5" r="4.2" fill="rgba(147,197,253,0.28)"/>
+                        <circle class="al-garland-bulb-b" cx="126" cy="6.5" r="2.3" fill="#93c5fd"/>
+                    </pattern>
+                </defs>
+                <rect width="100%" height="14" fill="url(#alTopbarLightsPattern)"/>
+            </svg>
+            <span class="al-promo-topbar__inner">
+                <span class="al-promo-topbar__badge">&#127876; PROMOCIÓN</span>
+                <span class="al-promo-topbar__text">¡Tenemos <strong>ENVÍO GRATIS</strong> por tiempo limitado!</span>
+                <span class="al-promo-topbar__cta">
+                    <i class="fa fa-whatsapp" aria-hidden="true"></i> Solicítalo por WhatsApp &rarr;
+                </span>
             </span>
-        </span>
-    </a>
+        </a>
+    </div>
 
     {{-- NAVBAR --}}
     <nav class="andamios-nav">

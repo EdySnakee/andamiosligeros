@@ -174,6 +174,8 @@ if (empty($promo)) {
     }
 
     .promo-popup-img-link {
+        position: relative;
+        z-index: 2;
         width: 100%;
         height: 100%;
         display: flex;
@@ -202,6 +204,7 @@ if (empty($promo)) {
 
     /* Columna derecha (44%): Cabecera compacta de marca + oferta + CTA */
     .promo-popup-body {
+        position: relative;
         flex: 1 1 44%;
         padding: 20px 22px 18px;
         display: flex;
@@ -209,7 +212,57 @@ if (empty($promo)) {
         justify-content: space-between;
         gap: 12px;
         background: #ffffff;
-        overflow-y: auto;
+        overflow: hidden;
+    }
+
+    .promo-popup-body > *:not(.promo-popup-xmas-flake) {
+        position: relative;
+        z-index: 1;
+    }
+
+    .promo-popup-xmas-flake {
+        position: absolute;
+        color: #3b82f6;
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .promo-popup-xmas-flake--tr {
+        top: 30px;
+        right: -12px;
+        width: 80px;
+        height: 80px;
+        opacity: 0.16;
+        transform: rotate(14deg);
+    }
+
+    .promo-popup-xmas-flake--mr {
+        top: 112px;
+        right: 16px;
+        width: 28px;
+        height: 28px;
+        color: #60a5fa;
+        opacity: 0.28;
+        transform: rotate(-18deg);
+    }
+
+    .promo-popup-xmas-flake--bl {
+        bottom: -14px;
+        left: -12px;
+        width: 74px;
+        height: 74px;
+        opacity: 0.15;
+        transform: rotate(-10deg);
+    }
+
+    .promo-popup-xmas-flake--br {
+        bottom: 6px;
+        right: 14px;
+        width: 34px;
+        height: 34px;
+        color: #60a5fa;
+        opacity: 0.26;
+        transform: rotate(22deg);
     }
 
     .promo-popup-brandrow {
@@ -618,10 +671,26 @@ if (empty($promo)) {
             @endif
 
             <div class="promo-popup-body">
+                <svg class="promo-popup-xmas-flake promo-popup-xmas-flake--tr" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                    <path d="M32 6v52M6 32h52M13.6 13.6l36.8 36.8M50.4 13.6L13.6 50.4"/>
+                    <path d="M26 12l6 6 6-6M26 52l6-6 6 6M12 26l6 6-6 6M52 26l-6 6 6 6"/>
+                </svg>
+                <svg class="promo-popup-xmas-flake promo-popup-xmas-flake--mr" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+                    <path d="M32 6v52M6 32h52M13.6 13.6l36.8 36.8M50.4 13.6L13.6 50.4"/>
+                    <path d="M26 12l6 6 6-6M26 52l6-6 6 6M12 26l6 6-6 6M52 26l-6 6 6 6"/>
+                </svg>
+                <svg class="promo-popup-xmas-flake promo-popup-xmas-flake--bl" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                    <path d="M32 6v52M6 32h52M13.6 13.6l36.8 36.8M50.4 13.6L13.6 50.4"/>
+                    <path d="M26 12l6 6 6-6M26 52l6-6 6 6M12 26l6 6-6 6M52 26l-6 6 6 6"/>
+                </svg>
+                <svg class="promo-popup-xmas-flake promo-popup-xmas-flake--br" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+                    <path d="M32 6v52M6 32h52M13.6 13.6l36.8 36.8M50.4 13.6L13.6 50.4"/>
+                    <path d="M26 12l6 6 6-6M26 52l6-6 6 6M12 26l6 6-6 6M52 26l-6 6 6 6"/>
+                </svg>
                 <div>
                     <div class="promo-popup-brandrow">
                         <img src="{{ url('web/img/logo-andamios-merida.webp') }}" alt="Andamios Ligeros" class="promo-popup-logo">
-                        <span class="promo-popup-badge">{{ $badgeTexto }}</span>
+                        <span class="promo-popup-badge">&#10052; {{ $badgeTexto }}</span>
                     </div>
                     <h2 id="promo-popup-title" class="promo-popup-title">{{ $promoTitulo }}</h2>
                     <p class="promo-popup-desc">{{ $promoDesc }}</p>

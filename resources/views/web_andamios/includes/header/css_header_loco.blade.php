@@ -13,7 +13,14 @@
     }
 
     /* CINTILLA SUPERIOR FIJA DE ENVÍO GRATIS */
+    .al-promo-topbar-wrap {
+        position: relative;
+        width: 100%;
+    }
+
     .al-promo-topbar {
+        position: relative;
+        overflow: hidden;
         width: 100%;
         background: linear-gradient(90deg, #0b2e6b 0%, #0052cc 55%, #0b2e6b 100%);
         color: #ffffff !important;
@@ -21,12 +28,54 @@
         font-family: "Poppins", sans-serif;
         font-size: 13px;
         line-height: 1.25;
-        padding: 6px 12px;
+        padding: 12px 14px 5px;
         box-sizing: border-box;
         border-bottom: 2px solid #ffbb01;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
         display: block;
         transition: filter 0.2s ease;
+    }
+
+    /* Serie navideña continua en el borde superior dentro de toda la cintilla azul */
+    .al-topbar-lights {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 14px;
+        pointer-events: none;
+        z-index: 1;
+        display: block;
+    }
+
+    .al-promo-topbar__inner {
+        position: relative;
+        z-index: 2;
+    }
+
+    .al-garland-bulb-a {
+        animation: alGarlandTwinkle 3.2s ease-in-out infinite;
+    }
+
+    .al-garland-bulb-b {
+        animation: alGarlandTwinkle 3.2s ease-in-out infinite 1.6s;
+    }
+
+    @keyframes alGarlandTwinkle {
+        0%, 100% {
+            opacity: 0.96;
+        }
+        50% {
+            opacity: 0.42;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .al-garland-bulb-a,
+        .al-garland-bulb-b {
+            animation: none;
+        }
     }
 
     .al-promo-topbar:hover {
@@ -85,7 +134,7 @@
     @media (max-width: 599px) {
         .al-promo-topbar {
             font-size: 11.5px;
-            padding: 5px 8px;
+            padding: 12px 8px 5px;
         }
         .al-promo-topbar__inner {
             gap: 4px 6px;
@@ -521,8 +570,8 @@
         .andamios-header {
             position: fixed;
             padding: 0;
-            min-height: 106px;
-            max-height: 106px;
+            min-height: 115px;
+            max-height: 115px;
         }
 
         .andamios-nav {
