@@ -1,5 +1,6 @@
 @extends('layouts.web_andamios')
 
+@section('css')
     <title>{{(!empty($info_producto->meta_title))?$info_producto->meta_title:''}} | Venta de Andamios Galvanizados Ligeros</title>
 
     <meta name="description" content="{{(!empty($info_producto->meta_descripcion))?$info_producto->meta_descripcion:''}}">
@@ -25,8 +26,6 @@
         $value = $info_producto->precio;
     } 
     @endphp
-    
-    <link rel="stylesheet" href="{{url('web/owl/owlcarousel/assets/owl.carousel.min.css')}}">
     <script>
         !function(f,b,e,v,n,t,s)
         {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -39,7 +38,7 @@
         fbq('init', '5243995428995951');
         fbq('track', 'ViewContent', {content_name: "{{$info_producto->post_titulo}}", currency: 'MXN', value: '{{$value}}'});
       </script>
-@section('css')
+
     @if($info_producto->post_estatus == 2)
         <style>
             .demo p {
@@ -75,6 +74,20 @@
     
     @include('web_andamios.includes.css_extra_loco')
     <link rel="stylesheet" href="{{url('loco/css/bootstrap.css')}}">
+    <style>
+        header.andamios-header#navbar {
+            background-color: #ffffff !important;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+        }
+        .cont-princ-product {
+            margin-top: 24px;
+        }
+        @media (min-width: 1025px) {
+            .cont-princ-product {
+                margin-top: 136px;
+            }
+        }
+    </style>
 @stop
 @section('content')
     @if($info_producto->post_estatus == 2)
@@ -89,8 +102,6 @@
 <script src='https://code.jquery.com/jquery-3.3.1.js'></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/js/bootstrap.min.js" integrity="sha384-JZR6Spejh4U02d8jOt6vLEHfe/JQGiRRSQQxSfFWpi1MquVdAyjUar5+76PVCmYl" crossorigin="anonymous"></script>
 <script src="{{url('web/js/theme.js')}}"></script>
-{{--<script src="{{url('web/js/zoom.js')}}"></script>--}}
-<script src="{{url('web/owl/owlcarousel/owl.carousel.min.js')}}"></script>
 @include('web_andamios.includes.scripts_funciones')
 
 
@@ -102,55 +113,12 @@
     });
     
     </script>
-    @else
-    <script>
-    $( document ).ready(function() {
-        $("body").addClass("es_demo");
-        
-    });
-    </script>
     @endif
     <script>
         (function($) {
             'use strict';
             $(document).on('click', '.quantity .plus', function() { var $qty = $(this).parents('.quantity').find('.qty'); var currentVal = parseInt($qty.val()); if (!isNaN(currentVal)) { $qty.val(currentVal + 1); } });
             $(document).on('click', '.quantity .minus', function() { var $qty = $(this).parents('.quantity').find('.qty'); var currentVal = parseInt($qty.val()); if (!isNaN(currentVal) && currentVal > 1) { $qty.val(currentVal - 1); } });
-            
-            theme.fn.intObs('.thumb-gallery-wrapper', function() {
-                var $thumbGalleryDetail = $(this).find('.thumb-gallery-detail'),
-                    $thumbGalleryThumbs = $(this).find('.thumb-gallery-thumbs'),
-                    flag = false,
-                    duration = 300;
-                $thumbGalleryDetail.owlCarousel({ 
-                    items: 1, 
-                    margin: 10,
-                    nav: true, 
-                    dots: false, 
-                    loop: false, 
-                    autoHeight: true, 
-                    navText: [], 
-                    rtl: ($('html').attr('dir') == 'rtl') ? true : false }).on('changed.owl.carousel', function(e) {
-                        if (!flag) {
-                            flag = true;
-                            $thumbGalleryThumbs.trigger('to.owl.carousel', [e.item.index - 1, duration, true]);
-                            $thumbGalleryThumbs.find('.owl-item').removeClass('selected');
-                            $thumbGalleryThumbs.find('.owl-item').eq(e.item.index).addClass('selected');
-                            flag = false;
-                        }
-                    });
-                $thumbGalleryThumbs.owlCarousel({ 
-                    margin: 15, 
-                    items: $(this).data('thumbs-items') ? $(this).data('thumbs-items') : 4, 
-                    nav: false, center: $(this).data('thumbs-center') ? true : false, 
-                    dots: false, rtl: ($('html').attr('dir') == 'rtl') ? true : false }).on('click', '.owl-item', function() { $thumbGalleryDetail.trigger('to.owl.carousel', [$(this).index(), duration, true]); }).on('changed.owl.carousel', function(e) {
-                    if (!flag) {
-                        flag = true;
-                        $thumbGalleryDetail.trigger('to.owl.carousel', [e.item.index, duration, true]);
-                        flag = false;
-                    }
-                });
-                $thumbGalleryThumbs.find('.owl-item').eq(0).addClass('selected');
-            }, {});
         }).apply(this, [jQuery]);
     </script>
 @stop

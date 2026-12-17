@@ -515,11 +515,6 @@ namespace App\Http\Controllers;
                 $urlProducto = $ObjProductTienda->post_url;
                 if (!empty($urlProducto) == $request->url_product) {
                     $productosTienda = new ProductosTienda();
-                    $info_productos_rel = $productosTienda
-                        ->where("post_estatus", "=", 1)
-                        ->orderBy('post_fecha', 'DESC')
-                        ->limit(5)
-                        ->get();
                     $info_producto = $productosTienda
                         ->select("*")
                         ->from("productos_tienda as PT")
@@ -528,7 +523,21 @@ namespace App\Http\Controllers;
                         ->where("PT.post_url", $urlProducto)
                         ->first();
 
-                    $galeria_productos = ItemFiles::where("id_product", $info_producto->id_product)->where("file_tipo", "galeria")->get();
+                    $info_productos_rel = (new ProductosTienda())
+                        ->select("PT.id_product", "PT.post_titulo", "PT.post_url", "PT.precio", "PT.precio2", "PTD.imagen_portada")
+                        ->from("productos_tienda as PT")
+                        ->leftJoin("productos_tienda_detalle AS PTD", "PTD.id_product", "=", "PT.id_product")
+                        ->where("PT.post_estatus", "=", 1)
+                        ->where("PT.id_product", "!=", $info_producto->id_product)
+                        ->orderBy('PT.post_fecha', 'DESC')
+                        ->limit(4)
+                        ->get();
+
+                    $galeria_productos = ItemFiles::where("id_product", $info_producto->id_product)
+                        ->where("file_tipo", "galeria")
+                        ->orderBy("orden", "ASC")
+                        ->orderBy("id_file", "ASC")
+                        ->get();
                     $img_social = ItemFiles::where("id_product", $info_producto->id_product)->where("file_tipo", "social")->first();
 
                     $evento = "ViewContent";

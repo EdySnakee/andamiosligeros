@@ -414,6 +414,97 @@
         max-width: 100%;
     }
 
+    /* Footer bancario compacto (Opción 3: franja de una línea a lo ancho) */
+    .ficha-al-footer-wrap {
+        margin-top: 24px;
+        padding-top: 16px;
+        padding-bottom: 78px;
+        border-top: 1px solid #e5e9f2;
+    }
+
+    .ficha-al-bbva-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 16px;
+        padding: 10px 14px;
+        background: #f8fafd;
+        border: 1px solid #d5e1f2;
+        border-left: 4px solid #1a4189;
+        border-radius: 7px;
+        box-shadow: 0 2px 6px rgba(26, 65, 137, 0.04);
+    }
+
+    .ficha-al-bbva-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        flex-shrink: 0;
+    }
+
+    .ficha-al-bbva-logo {
+        height: 15px;
+        width: auto;
+        display: block;
+        object-fit: contain;
+        flex-shrink: 0;
+    }
+
+    .ficha-al-bbva-sep {
+        width: 1px;
+        height: 18px;
+        background: #cbd8eb;
+        flex-shrink: 0;
+    }
+
+    .ficha-al-bbva-owner {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #1a4189;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+    }
+
+    .ficha-al-bbva-datos {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .ficha-al-bbva-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 8px 4px 10px;
+        background: #ffffff;
+        border: 1px solid #e2eaf5;
+        border-radius: 6px;
+    }
+
+    .ficha-al-bbva-lbl {
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+
+    .ficha-al-bbva-num {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #171921;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .ficha-al-bbva-item .coti-copy-btn {
+        padding: 2px 7px;
+        font-size: 10.5px;
+    }
+
     @media (max-width: 767px) {
         .ficha-al-head {
             flex-direction: column;
@@ -435,6 +526,34 @@
 
         .ficha-al-indice-nombre {
             max-width: 175px;
+        }
+
+        .ficha-al-bbva-strip {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+        }
+
+        .ficha-al-bbva-brand {
+            justify-content: center;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #e2eaf5;
+        }
+
+        .ficha-al-bbva-owner {
+            white-space: normal;
+            font-size: 11px;
+        }
+
+        .ficha-al-bbva-datos {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+        }
+
+        .ficha-al-bbva-item {
+            justify-content: space-between;
+            padding: 6px 10px;
         }
     }
 </style>
@@ -602,10 +721,31 @@
                 </div>
             @endif
 
-            <div class="row footer-content" style="padding-bottom: 80px;">
-                <div class="col-md-12 col-xs-12" style="display: flex; align-items: center; justify-content: center; gap: 22px; flex-wrap: wrap;">
-                    <img src="{{ url('cotizaciones/img/logo-bbva.png') }}" alt="BBVA" class="coti-bbva" style="margin-top: 6px; width: min(100%, 140px);">
-                    @include('app_redes.modulos.cotizador.ver_cotizacion.footer_datos_pago_bbva')
+            <div class="ficha-al-footer-wrap">
+                <div class="ficha-al-bbva-strip">
+                    <div class="ficha-al-bbva-brand">
+                        <img src="{{ url('cotizaciones/img/logo-bbva.png') }}" alt="BBVA" class="ficha-al-bbva-logo">
+                        <span class="ficha-al-bbva-sep" aria-hidden="true"></span>
+                        <span class="ficha-al-bbva-owner">REDES ANTICAÍDAS S.A. DE C.V.</span>
+                    </div>
+                    <div class="ficha-al-bbva-datos">
+                        <div class="ficha-al-bbva-item">
+                            <span class="ficha-al-bbva-lbl">Cuenta</span>
+                            <span class="ficha-al-bbva-num">012 059 1289</span>
+                            <button type="button" class="coti-copy-btn" data-copy="0120591289" aria-label="Copiar número de cuenta">
+                                <i class="fa fa-clone" aria-hidden="true"></i>
+                                <span>Copiar</span>
+                            </button>
+                        </div>
+                        <div class="ficha-al-bbva-item">
+                            <span class="ficha-al-bbva-lbl">CLABE</span>
+                            <span class="ficha-al-bbva-num">012910001205912892</span>
+                            <button type="button" class="coti-copy-btn" data-copy="012910001205912892" aria-label="Copiar CLABE interbancaria">
+                                <i class="fa fa-clone" aria-hidden="true"></i>
+                                <span>Copiar</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
                 <img class="footer-img" src="{{ url('cotizaciones/img/COTIZACION-Cinta-Seguridad-Hecho-En-Mexico.png') }}" alt="">
             </div>
