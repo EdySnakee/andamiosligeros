@@ -356,6 +356,10 @@ function iniciaQuill() {
 </script>
 
 
+@if($accion == "agregar")
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+@endif
+
 <script>
 
 function iniciaDropify() {
@@ -370,9 +374,115 @@ function iniciaDropify() {
 }
 
 @if($accion == "agregar")
+var galeriaInicialCola = [];
+var galeriaInicialSeq = 0;
+var galeriaInicialSortable = null;
+
+function actualizarVisibilidadGaleriaAgregar() {
+    var giro = $('#giro_producto').val();
+    if (giro === 'al') {
+        $('#bloque_galeria_agregar').show();
+    } else {
+        $('#bloque_galeria_agregar').hide();
+    }
+}
+
+function renderizarGaleriaInicial() {
+    var $grid = $('#galeria_inicial_preview');
+    var $vacia = $('#galeria_inicial_vacia');
+    $grid.empty();
+
+    if (!galeriaInicialCola.length) {
+        $vacia.show();
+        return;
+    }
+    $vacia.hide();
+
+    galeriaInicialCola.forEach(function (item, idx) {
+        var $card = $('<div class="galeria-item"></div>').attr('data-uid', item.uid);
+        $card.append($('<img>').attr('src', item.url).attr('alt', item.file.name));
+        $card.append(
+            $('<button type="button" class="btn-quitar-galeria-inicial" title="Quitar imagen"><i class="fas fa-times-circle"></i></button>')
+                .attr('data-uid', item.uid)
+        );
+        $card.append($('<div class="galeria-item-orden"><i class="fas fa-grip-vertical"></i> #' + (idx + 1) + '</div>'));
+        $grid.append($card);
+    });
+
+    if (typeof Sortable !== 'undefined') {
+        if (galeriaInicialSortable) {
+            galeriaInicialSortable.destroy();
+            galeriaInicialSortable = null;
+        }
+        galeriaInicialSortable = new Sortable($grid[0], {
+            animation: 150,
+            ghostClass: 'sortable-ghost',
+            onEnd: function () {
+                var nuevoOrden = [];
+                $grid.find('.galeria-item').each(function (idx) {
+                    var uid = parseInt($(this).attr('data-uid'), 10);
+                    var encontrado = galeriaInicialCola.find(function (it) { return it.uid === uid; });
+                    if (encontrado) {
+                        nuevoOrden.push(encontrado);
+                    }
+                    $(this).find('.galeria-item-orden').html('<i class="fas fa-grip-vertical"></i> #' + (idx + 1));
+                });
+                galeriaInicialCola = nuevoOrden;
+            }
+        });
+    }
+}
+
+$(document).on('change', '#giro_producto', actualizarVisibilidadGaleriaAgregar);
+
+$(document).on('change', '#galeria_inicial_input', function () {
+    var files = this.files ? Array.prototype.slice.call(this.files) : [];
+    var errores = [];
+    var extPermitidas = ['jpg', 'jpeg', 'png', 'webp'];
+
+    files.forEach(function (file) {
+        var partes = file.name.split('.');
+        var ext = partes.length > 1 ? partes.pop().toLowerCase() : '';
+        if (extPermitidas.indexOf(ext) === -1) {
+            errores.push(file.name + ': formato no permitido (usa JPG, PNG o WEBP).');
+            return;
+        }
+        if (file.size > 8 * 1024 * 1024) {
+            errores.push(file.name + ': supera el tamaño máximo de 8 MB.');
+            return;
+        }
+        galeriaInicialSeq++;
+        galeriaInicialCola.push({
+            uid: galeriaInicialSeq,
+            file: file,
+            url: URL.createObjectURL(file)
+        });
+    });
+
+    this.value = '';
+    renderizarGaleriaInicial();
+
+    if (errores.length > 0) {
+        swal('Algunas imágenes se omitieron', errores.join('\n'), 'warning');
+    }
+});
+
+$(document).on('click', '.btn-quitar-galeria-inicial', function () {
+    var uid = parseInt($(this).attr('data-uid'), 10);
+    galeriaInicialCola = galeriaInicialCola.filter(function (item) {
+        if (item.uid === uid) {
+            try { URL.revokeObjectURL(item.url); } catch (e) {}
+            return false;
+        }
+        return true;
+    });
+    renderizarGaleriaInicial();
+});
+
 $(document).ready(function() {
     iniciaDropify();
     iniciaQuill();
+    actualizarVisibilidadGaleriaAgregar();
 });
 @endif
 
@@ -420,6 +530,11 @@ $(function(){
         e.preventDefault();
         var formData = new FormData(this); 
         formData.append("accion", "addProducto");
+        if ($('#giro_producto').val() === 'al' && typeof galeriaInicialCola !== 'undefined' && galeriaInicialCola.length > 0) {
+            galeriaInicialCola.forEach(function (item) {
+                formData.append('galeria_inicial[]', item.file);
+            });
+        }
         
         ajaxSetup();
         $.ajax({

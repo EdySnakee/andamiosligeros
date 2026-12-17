@@ -121,6 +121,9 @@ class ProductosController extends Controller
 							$datosProductos->precio = $_POST["precio_p"];
 						}
 						$datosProductos->status_p = 1;
+						$datosProductos->clave_prod_serv = !empty($_POST["clave_prod_serv"]) ? $_POST["clave_prod_serv"] : '';
+						$datosProductos->clave_unidad = !empty($_POST["clave_unidad"]) ? $_POST["clave_unidad"] : '';
+						$datosProductos->unidad = !empty($_POST["unidad"]) ? $_POST["unidad"] : '';
 						$datosProductos->save();
 
 						$id_producto = $datosProductos->id_producto;
@@ -204,6 +207,52 @@ class ProductosController extends Controller
 								$datos_detalle_producto_edit = $datosDetalleProductos->where("id_producto", "=", $id_producto)->first();
 								$datos_detalle_producto_edit->banner = $NombreOriginalBanner;
 								$datos_detalle_producto_edit->save();
+							}
+						}
+
+						if ($datosProductos->giro_producto === 'al' && $request->hasFile('galeria_inicial')) {
+							$archivosGaleria = $request->file('galeria_inicial');
+							if (!is_array($archivosGaleria)) {
+								$archivosGaleria = [$archivosGaleria];
+							}
+							$carpetaGaleria = public_path('storage/productos/' . $id_producto . '/galeria');
+							$extensionesPermitidas = ['jpg', 'jpeg', 'png', 'webp'];
+							$objProtegeme = new Protegeme();
+							$ordenGal = 1;
+
+							foreach ($archivosGaleria as $archivoGal) {
+								if (!$archivoGal || !$archivoGal->isValid()) {
+									continue;
+								}
+								$ext = strtolower((string) $archivoGal->getClientOriginalExtension());
+								if (!in_array($ext, $extensionesPermitidas, true)) {
+									continue;
+								}
+								if ($archivoGal->getSize() > 8 * 1024 * 1024) {
+									continue;
+								}
+								if (@getimagesize($archivoGal->getRealPath()) === false) {
+									continue;
+								}
+								if (!is_dir($carpetaGaleria)) {
+									mkdir($carpetaGaleria, 0775, true);
+								}
+								$nombreLimpio = $objProtegeme->remplaza_caracteres_fotos($archivoGal->getClientOriginalName());
+								$nombreArchivo = $id_producto . '_g_' . time() . '_' . mt_rand(100, 999) . '_' . $nombreLimpio;
+								$archivoGal->move($carpetaGaleria, $nombreArchivo);
+
+								try {
+									$itemGal = new DetalleProductoGaleria();
+									$itemGal->id_producto = $id_producto;
+									$itemGal->archivo = $nombreArchivo;
+									$itemGal->alt = $datosProductos->nombre_p;
+									$itemGal->orden = $ordenGal++;
+									$itemGal->created_at = date('Y-m-d H:i:s');
+									$itemGal->save();
+								} catch (\Exception $e) {
+									@unlink($carpetaGaleria . '/' . $nombreArchivo);
+									break;
+								}
 							}
 						}
 

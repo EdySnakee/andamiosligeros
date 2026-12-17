@@ -575,15 +575,15 @@ class CotizadorController extends Controller
                             $objAsignaDetCotizacion->nombre_producto = $info_detalle_cotizacion->nombre_producto;
                             $objAsignaDetCotizacion->alto = $info_detalle_cotizacion->alto;
                             $objAsignaDetCotizacion->largo = $info_detalle_cotizacion->largo;
-                            $objAsignaDetCotizacion->precio_comercial = $info_producto->precio;
+                            $objAsignaDetCotizacion->precio_comercial = !empty($info_producto->precio) ? $info_producto->precio : 0;
                             $objAsignaDetCotizacion->precio_unit = $info_detalle_cotizacion->precio_unit;
                             $objAsignaDetCotizacion->dimensiones = $info_detalle_cotizacion->dimensiones;
                             $objAsignaDetCotizacion->tipo_cobro = $info_detalle_cotizacion->tipo_cobro;
                             $objAsignaDetCotizacion->total_ind = $info_detalle_cotizacion->total_ind;
                             $objAsignaDetCotizacion->titulo_descripcion = $info_detalle_cotizacion->titulo_descripcion;
-                            $objAsignaDetCotizacion->clave_prod_serv = $info_producto->clave_prod_serv;
-                            $objAsignaDetCotizacion->clave_unidad = $info_producto->clave_unidad;
-                            $objAsignaDetCotizacion->unidad = $info_producto->unidad;
+                            $objAsignaDetCotizacion->clave_prod_serv = !empty($info_producto->clave_prod_serv) ? $info_producto->clave_prod_serv : '';
+                            $objAsignaDetCotizacion->clave_unidad = !empty($info_producto->clave_unidad) ? $info_producto->clave_unidad : '';
+                            $objAsignaDetCotizacion->unidad = !empty($info_producto->unidad) ? $info_producto->unidad : '';
                             $objAsignaDetCotizacion->estatus = 1;
                             $objAsignaDetCotizacion->save();
                         }
@@ -702,6 +702,7 @@ class CotizadorController extends Controller
                         
                         $detCotizacion  = $data_post->detalle_coti;
                         foreach ($detCotizacion as $key_detalle_cotizacion => $info_detalle_cotizacion) {
+                            $info_producto_edit = Productos::find($info_detalle_cotizacion->id_producto);
                             $objAsignaDetCotizacion = new DetalleCotizaciones();
                             $objAsignaDetCotizacion->id_cotizacion = $datosEditCotizacion->id_cotizacion;
                             $objAsignaDetCotizacion->id_producto = $info_detalle_cotizacion->id_producto;
@@ -709,11 +710,15 @@ class CotizadorController extends Controller
                             $objAsignaDetCotizacion->nombre_producto = $info_detalle_cotizacion->nombre_producto;
                             $objAsignaDetCotizacion->alto = $info_detalle_cotizacion->alto;
                             $objAsignaDetCotizacion->largo = $info_detalle_cotizacion->largo;
+                            $objAsignaDetCotizacion->precio_comercial = (!empty($info_producto_edit) && !empty($info_producto_edit->precio)) ? $info_producto_edit->precio : 0;
                             $objAsignaDetCotizacion->precio_unit = $info_detalle_cotizacion->precio_unit;
                             $objAsignaDetCotizacion->dimensiones = $info_detalle_cotizacion->dimensiones;
                             $objAsignaDetCotizacion->tipo_cobro = $info_detalle_cotizacion->tipo_cobro;
                             $objAsignaDetCotizacion->total_ind = $info_detalle_cotizacion->total_ind;
                             $objAsignaDetCotizacion->titulo_descripcion = $info_detalle_cotizacion->titulo_descripcion;
+                            $objAsignaDetCotizacion->clave_prod_serv = (!empty($info_producto_edit) && !empty($info_producto_edit->clave_prod_serv)) ? $info_producto_edit->clave_prod_serv : '';
+                            $objAsignaDetCotizacion->clave_unidad = (!empty($info_producto_edit) && !empty($info_producto_edit->clave_unidad)) ? $info_producto_edit->clave_unidad : '';
+                            $objAsignaDetCotizacion->unidad = (!empty($info_producto_edit) && !empty($info_producto_edit->unidad)) ? $info_producto_edit->unidad : '';
                             $objAsignaDetCotizacion->estatus = 1;
                             $objAsignaDetCotizacion->save();
                         }
