@@ -8,6 +8,8 @@ use App\Protegeme;
 use App\Productos;
 use App\GiroEmpresas;
 use App\DetalleProducto;
+use App\DetalleProductoGaleria;
+use App\ItemFiles;
 
 
 class ProductosController extends Controller
@@ -33,7 +35,10 @@ class ProductosController extends Controller
 	public function addProductos()
 	{
 		$accion = "agregar";
-		return view('app_redes/modulos/productos/accion_producto/accion_producto', compact('accion'));
+		$numero_plantilla = 1;
+		$objGiroEmpresas = new GiroEmpresas();
+		$giroEmpresas = $objGiroEmpresas->selectGiroEmpresas();
+		return view('app_redes/modulos/productos/accion_producto/accion_producto', compact('accion', 'numero_plantilla', 'giroEmpresas'));
 	}
 
 	public function editProducto(Request $request)
@@ -50,8 +55,25 @@ class ProductosController extends Controller
 			->first();
 		$objGiroEmpresas = new GiroEmpresas();
 		$giroEmpresas = $objGiroEmpresas->selectGiroEmpresas();
+		$galeria = collect();
+		$conteoGaleriaTienda = 0;
+		if (!empty($detalle_producto) && $detalle_producto->giro_producto == 'al') {
+			try {
+				$galeria = DetalleProductoGaleria::where('id_producto', $detalle_producto->id_producto)
+					->orderBy('orden', 'ASC')
+					->orderBy('id_imagen', 'ASC')
+					->get();
+			} catch (\Exception $e) {
+				$galeria = collect();
+			}
+			if (!empty($detalle_producto->id_product_web) && (int) $detalle_producto->id_product_web > 0) {
+				$conteoGaleriaTienda = ItemFiles::where('id_product', (int) $detalle_producto->id_product_web)
+					->where('file_tipo', 'galeria')
+					->count();
+			}
+		}
 		//print_r($detalle_producto);
-		return view('app_redes/modulos/productos/accion_producto/accion_producto', compact('accion', "detalle_producto", "giroEmpresas"));
+		return view('app_redes/modulos/productos/accion_producto/accion_producto', compact('accion', "detalle_producto", "giroEmpresas", "galeria", "conteoGaleriaTienda"));
 	}
 	public function ajax_productos(Request $request)
 	{
@@ -89,7 +111,7 @@ class ProductosController extends Controller
 
 						$datosProductos = new Productos();
 						$datosProductos->SKU = $acronimo;
-						$datosProductos->num_plantilla = $_POST["num_plantilla"];
+						$datosProductos->num_plantilla = !empty($_POST["num_plantilla"]) ? (int) $_POST["num_plantilla"] : 1;
 						$datosProductos->giro_producto = $_POST["giro_producto"];
 						$datosProductos->nombre_p = $_POST["nombre_producto"];
 						$datosProductos->tipo_cobro = $_POST["tipo_cobro"];
@@ -304,6 +326,98 @@ class ProductosController extends Controller
 					$datos_to_delete = $datosProducto->find($data_post->id_product);
 					$datos_to_delete->delete();
 					break;
+				case 'subirImagenGaleria':
+					$id_producto = (int) $request->input('id_producto');
+					$producto = Productos::find($id_producto);
+					if (!$producto || $producto->giro_producto !== 'al') {
+						return response()->json(['ok' => false, 'msg' => 'Producto no válido para galería de Andamios Ligeros.']);
+					}
+					if (!$request->hasFile('imagen') || !$request->file('imagen')->isValid()) {
+						return response()->json(['ok' => false, 'msg' => 'No se recibió un archivo de imagen válido.']);
+					}
+
+					$archivo = $request->file('imagen');
+					$ext = strtolower((string) $archivo->getClientOriginalExtension());
+					$extensionesPermitidas = ['jpg', 'jpeg', 'png', 'webp'];
+					if (!in_array($ext, $extensionesPermitidas, true)) {
+						return response()->json(['ok' => false, 'msg' => 'Formato no permitido. Usa JPG, PNG o WEBP.']);
+					}
+					if ($archivo->getSize() > 8 * 1024 * 1024) {
+						return response()->json(['ok' => false, 'msg' => 'La imagen excede el tamaño máximo de 8 MB.']);
+					}
+					if (@getimagesize($archivo->getRealPath()) === false) {
+						return response()->json(['ok' => false, 'msg' => 'El archivo no es una imagen válida.']);
+					}
+
+					$carpeta = public_path('storage/productos/' . $id_producto . '/galeria');
+					if (!is_dir($carpeta)) {
+						mkdir($carpeta, 0775, true);
+					}
+
+					$objProtegeme = new Protegeme();
+					$nombreLimpio = $objProtegeme->remplaza_caracteres_fotos($archivo->getClientOriginalName());
+					$nombreArchivo = $id_producto . '_g_' . time() . '_' . mt_rand(100, 999) . '_' . $nombreLimpio;
+					$archivo->move($carpeta, $nombreArchivo);
+
+					try {
+						$maxOrden = (int) DetalleProductoGaleria::where('id_producto', $id_producto)->max('orden');
+						$item = new DetalleProductoGaleria();
+						$item->id_producto = $id_producto;
+						$item->archivo = $nombreArchivo;
+						$item->alt = $producto->nombre_p;
+						$item->orden = $maxOrden + 1;
+						$item->created_at = date('Y-m-d H:i:s');
+						$item->save();
+					} catch (\Exception $e) {
+						@unlink($carpeta . '/' . $nombreArchivo);
+						return response()->json(['ok' => false, 'msg' => 'No se pudo guardar en la base de datos. Verifica que la tabla detalle_producto_galeria exista.']);
+					}
+
+					return response()->json([
+						'ok' => true,
+						'id' => $item->id_imagen,
+						'url' => url('storage/productos/' . $id_producto . '/galeria/' . $nombreArchivo),
+					]);
+				case 'listarGaleria':
+					$id_producto = (int) $request->input('id_producto');
+					try {
+						$galeria = DetalleProductoGaleria::where('id_producto', $id_producto)
+							->orderBy('orden', 'ASC')
+							->orderBy('id_imagen', 'ASC')
+							->get();
+					} catch (\Exception $e) {
+						$galeria = collect();
+					}
+
+					return view('app_redes/modulos/productos/accion_producto/galeria_lista', compact('galeria'));
+				case 'eliminarImagenGaleria':
+					$id_imagen = (int) $request->input('id_imagen');
+					$item = DetalleProductoGaleria::find($id_imagen);
+					if (!$item) {
+						return response()->json(['ok' => false, 'msg' => 'La imagen no existe o ya fue eliminada.']);
+					}
+
+					$rutaArchivo = public_path('storage/productos/' . $item->id_producto . '/galeria/' . $item->archivo);
+					if (is_file($rutaArchivo)) {
+						@unlink($rutaArchivo);
+					}
+					$item->delete();
+
+					return response()->json(['ok' => true]);
+				case 'ordenarGaleria':
+					$id_producto = (int) $request->input('id_producto');
+					$ids = $request->input('ids', []);
+					if ($id_producto <= 0 || !is_array($ids)) {
+						return response()->json(['ok' => false, 'msg' => 'Parámetros inválidos.']);
+					}
+
+					foreach ($ids as $index => $idImagen) {
+						DetalleProductoGaleria::where('id_imagen', (int) $idImagen)
+							->where('id_producto', $id_producto)
+							->update(['orden' => (int) $index + 1]);
+					}
+
+					return response()->json(['ok' => true]);
 			}
 		}
 	}

@@ -1,6 +1,6 @@
 <div class="card shadow mb-4  no-padding">
   <div class="card-header py-3">
-    <h6 class="m-0 font-weight-bold text-primary">Plantilla 1</h6>
+    <h6 class="m-0 font-weight-bold text-primary">Datos del producto</h6>
   </div>
   <div class="card-body">
     <div class="row">
@@ -18,11 +18,11 @@
             <label for="giro_producto">Giro de producto *</label>
             @if($accion == "agregar")
             <select class="form-control js-example-basic-single" name="giro_producto" id="giro_producto">
-              <option disabled selected>Selecciona un Giro</option>
+              <option disabled>Selecciona un Giro</option>
               <option value="ra">Redes Anticaidas</option>
               <option value="rp">Redes perimetrales</option>
               <option value="sg">Scoregol</option>
-              <option value="al">Andamios ligeros</option>
+              <option value="al" selected>Andamios ligeros</option>
             </select>
             @elseif($accion == "editar")
             <select class="form-control js-example-basic-single" name="giro_producto" id="giro_producto">
@@ -130,6 +130,7 @@
           data-default-file="{{ (!empty($detalle_producto->banner)) ? url('storage/productos/banners').'/'.$detalle_producto->banner : '' }}" />
         @endif
       </div>
+      @include('app_redes.modulos.productos.accion_producto.galeria_producto')
       <div class="col-md-12">
         <div class="form-group row">
           <div class="col-md-12 cont-text-editor">
@@ -144,10 +145,10 @@
     </div>
     <div class="col-sm-12">
       @if($accion == "agregar")
-      <input type="hidden" value="{{(!empty($numero_plantilla))?$numero_plantilla:''}}" name="num_plantilla" id="num_plantilla">
+      <input type="hidden" value="{{(!empty($numero_plantilla))?$numero_plantilla:1}}" name="num_plantilla" id="num_plantilla">
       <button type="submit" id="guarda_articulo" class="btn btn-primary float-right">Guardar producto</button>
       @elseif($accion == "editar")
-      <input type="hidden" value="{{(!empty($detalle_producto->num_plantilla))?$detalle_producto->num_plantilla:''}}" name="num_plantilla" id="num_plantilla">
+      <input type="hidden" value="{{(!empty($detalle_producto->num_plantilla))?$detalle_producto->num_plantilla:1}}" name="num_plantilla" id="num_plantilla">
       <input type="hidden" value="{{(!empty($detalle_producto->id_producto))?$detalle_producto->id_producto:''}}" name="id_producto" id="id_producto">
       <button type="submit" id="edita_articulo" class="btn btn-primary float-right">Editar producto</button>
       @endif

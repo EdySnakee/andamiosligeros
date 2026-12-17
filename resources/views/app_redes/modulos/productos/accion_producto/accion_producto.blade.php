@@ -84,8 +84,165 @@
                 error:   'El archivo no cuenta con el formato solicitado'
             }
         });
+
+        inicializarSortableGaleria();
+    });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script>
+var galeriaSortableInstance = null;
+
+function inicializarSortableGaleria() {
+    var grid = document.getElementById('galeria_sortable');
+    if (!grid || typeof Sortable === 'undefined') {
+        return;
+    }
+    if (galeriaSortableInstance) {
+        galeriaSortableInstance.destroy();
+        galeriaSortableInstance = null;
+    }
+    galeriaSortableInstance = new Sortable(grid, {
+        animation: 150,
+        ghostClass: 'sortable-ghost',
+        onEnd: function () {
+            var idProducto = $('#galeria_lista').data('id-producto');
+            var ids = [];
+            $('#galeria_sortable .galeria-item').each(function (idx) {
+                ids.push($(this).data('id'));
+                $(this).find('.galeria-item-orden').html('<i class="fas fa-grip-vertical"></i> #' + (idx + 1));
+            });
+
+            ajaxSetup();
+            $.ajax({
+                url: '{{ route("ajax_productos_path") }}',
+                type: 'POST',
+                dataType: 'json',
+                data: {
+                    accion: 'ordenarGaleria',
+                    id_producto: idProducto,
+                    ids: ids
+                }
+            });
+        }
+    });
+}
+
+function refrescarListaGaleria(idProducto) {
+    ajaxSetup();
+    return $.ajax({
+        url: '{{ route("ajax_productos_path") }}',
+        type: 'POST',
+        dataType: 'html',
+        data: {
+            accion: 'listarGaleria',
+            id_producto: idProducto
+        },
+        success: function (html) {
+            $('#galeria_lista').html(html);
+            inicializarSortableGaleria();
+        }
+    });
+}
+
+$(document).on('click', '#btn_subir_galeria', function () {
+    var input = document.getElementById('galeria_input');
+    if (!input || !input.files || input.files.length === 0) {
+        swal('Atención', 'Selecciona al menos una imagen para subir.', 'info');
+        return;
+    }
+
+    var idProducto = $('#galeria_lista').data('id-producto');
+    var archivos = Array.prototype.slice.call(input.files);
+    var total = archivos.length;
+    var errores = [];
+    var $btn = $(this);
+    var $progreso = $('#galeria_progreso');
+
+    $btn.prop('disabled', true);
+    $progreso.show();
+
+    var cadena = $.Deferred().resolve().promise();
+
+    archivos.forEach(function (archivo, idx) {
+        cadena = cadena.then(function () {
+            $progreso.text('Subiendo ' + (idx + 1) + '/' + total + ': ' + archivo.name + '...');
+
+            var formData = new FormData();
+            formData.append('accion', 'subirImagenGaleria');
+            formData.append('id_producto', idProducto);
+            formData.append('imagen', archivo);
+            formData.append('_token', $('meta[name=csrf-token]').attr('content'));
+
+            ajaxSetup();
+            return $.ajax({
+                url: '{{ route("ajax_productos_path") }}',
+                type: 'POST',
+                data: formData,
+                cache: false,
+                contentType: false,
+                processData: false,
+                dataType: 'json'
+            }).then(function (resp) {
+                if (!resp || !resp.ok) {
+                    errores.push(archivo.name + ': ' + (resp && resp.msg ? resp.msg : 'Error al subir'));
+                }
+            }, function () {
+                errores.push(archivo.name + ': No se pudo completar la carga');
+            });
+        });
     });
 
+    cadena.always(function () {
+        input.value = '';
+        $btn.prop('disabled', false);
+        $progreso.hide().text('');
+
+        refrescarListaGaleria(idProducto).always(function () {
+            if (errores.length > 0) {
+                swal('Algunas imágenes no se subieron', errores.join('\n'), 'warning');
+            } else {
+                swal('Listo', 'Se subieron ' + total + (total === 1 ? ' imagen' : ' imágenes') + ' a la galería.', 'success');
+            }
+        });
+    });
+});
+
+$(document).on('click', '.btn-eliminar-galeria', function () {
+    var idImagen = $(this).data('id');
+    var idProducto = $('#galeria_lista').data('id-producto');
+
+    swal({
+        title: '¿Eliminar imagen?',
+        text: 'Esta imagen se quitará de la galería del producto.',
+        icon: 'warning',
+        buttons: ['Cancelar', 'Sí, eliminar'],
+        dangerMode: true
+    }).then(function (confirmar) {
+        if (!confirmar) {
+            return;
+        }
+        ajaxSetup();
+        $.ajax({
+            url: '{{ route("ajax_productos_path") }}',
+            type: 'POST',
+            dataType: 'json',
+            data: {
+                accion: 'eliminarImagenGaleria',
+                id_imagen: idImagen
+            },
+            success: function (resp) {
+                if (resp && resp.ok) {
+                    refrescarListaGaleria(idProducto);
+                } else {
+                    swal('Error', (resp && resp.msg) ? resp.msg : 'No se pudo eliminar la imagen.', 'error');
+                }
+            },
+            error: function () {
+                swal('Error', 'Ocurrió un problema al eliminar la imagen.', 'error');
+            }
+        });
+    });
+});
 </script>
 @endif
 
@@ -211,6 +368,13 @@ function iniciaDropify() {
         }
     });
 }
+
+@if($accion == "agregar")
+$(document).ready(function() {
+    iniciaDropify();
+    iniciaQuill();
+});
+@endif
 
 $(document).on("click", ".select_plantilla", seleccionaPlantilla);
 function seleccionaPlantilla () {

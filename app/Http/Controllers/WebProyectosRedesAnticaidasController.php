@@ -14,6 +14,7 @@ use App\Clientes;
 use App\Productos;
 use App\User;
 use App\DetalleProducto;
+use App\DetalleProductoGaleria;
 use App\DetalleCotizaciones;
 use App\ClientesRedes;
 use App\GaleriaClientes;
@@ -121,13 +122,31 @@ class WebProyectosRedesAnticaidasController extends Controller
 
             $vendedor = User::find($cotizacionesRedes->id_usuario_genera);
 
+            $idsproductos = [];
             foreach ($DetalleCotizaciones as $key) {
-                # code...
-                $infoProducto = Productos::where("id_producto", $key->id_producto)->first();
-                //print_r($infoProducto->id_producto."<br>");
-                $idsproductos[] = $infoProducto->id_producto;
+                if (!empty($key->id_producto)) {
+                    $infoProducto = Productos::where("id_producto", $key->id_producto)->first();
+                    if ($infoProducto) {
+                        $idsproductos[] = $infoProducto->id_producto;
+                    }
+                }
             }
-            $idsproducts_unicos = array_unique($idsproductos);
+            $idsproducts_unicos = array_values(array_unique($idsproductos));
+
+            $productosFicha = [];
+            $galeriasFicha = [];
+            if ($cotizacionesRedes->giro_empresa == 'al' && !empty($idsproducts_unicos)) {
+                $rowsProductos = Productos::join('detalle_producto', 'detalle_producto.id_producto', '=', 'productos.id_producto')
+                    ->whereIn('productos.id_producto', $idsproducts_unicos)
+                    ->select('productos.*', 'detalle_producto.*')
+                    ->get();
+
+                foreach ($rowsProductos as $prodRow) {
+                    $productosFicha[(int) $prodRow->id_producto] = $prodRow;
+                }
+
+                $galeriasFicha = DetalleProductoGaleria::imagenesParaFichas($productosFicha);
+            }
             //print_r($cotizacionesRedes->giro_empresa);
             // --- INICIO: LÓGICA DE PREFERENCIA DE PAGO ---
 
@@ -193,7 +212,7 @@ class WebProyectosRedesAnticaidasController extends Controller
             }
             // --- FIN: LÓGICA DE PREFERENCIA DE PAGO ---
 
-            return view('app_redes/modulos/cotizador/ver_cotizacion/ver_cotizacion', compact("cotizacionesRedes", "DetalleCotizaciones", "infoCliente", "idsproducts_unicos", "tipo_vista", "preference_id", "vendedor"));
+            return view('app_redes/modulos/cotizador/ver_cotizacion/ver_cotizacion', compact("cotizacionesRedes", "DetalleCotizaciones", "infoCliente", "idsproducts_unicos", "tipo_vista", "preference_id", "vendedor", "productosFicha", "galeriasFicha"));
         } else {
             return Redirect::to('/');
         }

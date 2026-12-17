@@ -130,6 +130,7 @@
           data-default-file="{{ (!empty($detalle_producto->banner)) ? url('storage/productos/banners').'/'.$detalle_producto->banner : '' }}" />
         @endif
       </div>
+      @include('app_redes.modulos.productos.accion_producto.galeria_producto')
       <div class="col-md-12">
         <div class="form-group row">
           <div class="col-md-12 cont-text-editor">

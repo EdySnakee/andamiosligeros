@@ -954,5 +954,38 @@ class Utilidades
     {
         return self::obtenerBannerCotizacionBase64($ruta_relativa_public);
     }
+
+    /**
+     * Elimina párrafos vacíos de Quill al inicio/final y colapsa saltos múltiples consecutivos.
+     *
+     * @param  string|null $html
+     * @return string
+     */
+    public static function limpiarHtmlFicha($html)
+    {
+        $html = (string) $html;
+        if (trim($html) === '') {
+            return '';
+        }
+
+        $vacio = '<p[^>]*>(?:\s|&nbsp;|&#160;|<br\s*/?>)*</p>';
+
+        $res = preg_replace('~(?:' . $vacio . '\s*)+$~i', '', $html);
+        if ($res !== null) {
+            $html = $res;
+        }
+
+        $res = preg_replace('~^\s*(?:' . $vacio . '\s*)+~i', '', $html);
+        if ($res !== null) {
+            $html = $res;
+        }
+
+        $res = preg_replace('~(?:' . $vacio . '\s*){2,}~i', '<p><br></p>', $html);
+        if ($res !== null) {
+            $html = $res;
+        }
+
+        return trim($html);
+    }
 }
 

@@ -1030,6 +1030,8 @@
 
             @if (!empty($cotizacionesRedes->tipo_cotizacion) && $cotizacionesRedes->tipo_cotizacion == 'Renta')
                 @include('app_redes.modulos.cotizador.ver_cotizacion.detalle_renta')
+            @elseif ($cotizacionesRedes->giro_empresa == 'al')
+                @include('app_redes.modulos.cotizador.ver_cotizacion.detalle_productos_al')
             @else
                 @include('app_redes.modulos.cotizador.ver_cotizacion.detalle_productos')
             @endif

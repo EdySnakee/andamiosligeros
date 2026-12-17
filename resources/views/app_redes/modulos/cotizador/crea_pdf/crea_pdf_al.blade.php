@@ -178,6 +178,16 @@ if (!$banner_producto) {
 
         /* Enlaces */
         .link-anexo { color: #007bff; text-decoration: none; font-size: 9px; }
+
+        /* Compactación y estandarización de HTML enriquecido en anexos */
+        .anexo-html p { margin: 0 0 3px 0; }
+        .anexo-html p:empty { display: none; }
+        .anexo-html ul, .anexo-html ol { margin: 2px 0 4px 0; padding-left: 15px; }
+        .anexo-html li { margin-bottom: 1px; }
+        .anexo-html h1, .anexo-html h2 { margin: 5px 0 2px 0; font-size: 10.5px; font-weight: bold; color: {{ $color_azul }}; line-height: 1.25; }
+        .anexo-html h3, .anexo-html h4, .anexo-html h5, .anexo-html h6 { margin: 4px 0 2px 0; font-size: 10px; font-weight: bold; color: #1f2937; line-height: 1.25; }
+        .anexo-html .ql-size-huge, .anexo-html .ql-size-large { font-size: 10.5px; }
+        .anexo-html .ql-size-small { font-size: 8.8px; }
     </style>
 </head>
 <body>
@@ -430,52 +440,114 @@ if (!$banner_producto) {
             if (!empty($producto->imagen)) {
                 $ruta_img = obtenerImagenPdfOptimizada('storage/productos/' . $producto->id_producto . '/' . $producto->imagen);
             }
+            $descPdf = \App\Utilidades::limpiarHtmlFicha($producto->descripcion_producto);
+            $caracPdf = \App\Utilidades::limpiarHtmlFicha($producto->caracteristicas_producto);
+            $extraPdf = \App\Utilidades::limpiarHtmlFicha($producto->extra_info_producto);
             ?>
 
-            <div style="position: relative;">
+            <div style="position: relative; padding-bottom: 125px;">
                 <table>
                     <tr>
                         <td class="w-60">
                             <div class="blue-title">ANEXO ({{ $producto->SKU }})</div>
-                            <div style="font-size: 14px; color: #666;">{{ $producto->nombre_p }}</div>
+                            <div style="font-size: 12.5px; color: #666;">{{ $producto->nombre_p }}</div>
                         </td>
                         <td class="w-40 text-center">
-                            @if($logo_path) <img style="width: 120px;" src="{{ $logo_path }}"> @endif
+                            @if($logo_path) <img style="width: 110px;" src="{{ $logo_path }}"> @endif
                         </td>
                     </tr>
                 </table>
-                @if($cinta_header) <img src="{{ $cinta_header }}" class="cinta-img" style="margin: 10px 0;"> @endif
+                @if($cinta_header) <img src="{{ $cinta_header }}" class="cinta-img" style="margin: 5px 0 8px 0;"> @endif
 
-                <div style="margin-bottom: 15px;">
-                    <div class="section-header">DESCRIPCIÓN</div>
-                    <div class="text-justify" style="font-size: 11px;">
-                        {!! $producto->descripcion_producto !!}
-                    </div>
-                </div>
-
-                @if ($producto->num_plantilla == 1)
-                    <table>
+                {{-- Imagen principal + Descripción (apilada si la descripción es extensa) --}}
+                <?php
+                    $textoDescPlano = trim(strip_tags($descPdf));
+                    $descEsLargaPdf = (strlen($textoDescPlano) > 480 || preg_match('/<h[1-6]\b/i', $descPdf));
+                ?>
+                @if($ruta_img && !$descEsLargaPdf)
+                    <table style="width: 100%; margin-bottom: 6px;">
                         <tr>
-                            <td class="w-50">
-                                <div class="section-header">CARACTERÍSTICAS</div>
-                                <div style="font-size: 11px;">{!! $producto->caracteristicas_producto !!}</div>
+                            <td style="width: 38%; vertical-align: top; border: 1px solid #e2e8f0; background-color: #f8fafc; padding: 5px; text-align: center;">
+                                <img src="{{ $ruta_img }}" style="width: 175px; max-height: 162px; height: auto;">
                             </td>
-                            <td class="w-50 text-center">
-                                @if($ruta_img) <img src="{{ $ruta_img }}" style="width: 100%;"> @endif
+                            <td style="width: 62%; vertical-align: top; padding-left: 10px;">
+                                <div class="section-header" style="font-size: 11px; margin-bottom: 3px;">DESCRIPCIÓN</div>
+                                <div class="text-justify anexo-html" style="font-size: 9.8px; line-height: 1.26;">
+                                    {!! $descPdf !!}
+                                </div>
                             </td>
                         </tr>
                     </table>
                 @else
-                    <div class="section-header">CARACTERÍSTICAS</div>
-                    <div style="font-size: 11px; margin-bottom: 10px;">{!! $producto->caracteristicas_producto !!}</div>
-                    <div class="text-center">
-                        @if($ruta_img) <img src="{{ $ruta_img }}" style="max-width: 100%; max-height: 300px; object-fit: contain;"> @endif
+                    @if($ruta_img)
+                        <table style="width: 100%; margin-bottom: 6px;">
+                            <tr>
+                                <td style="border: 1px solid #e2e8f0; background-color: #f8fafc; padding: 5px; text-align: center;">
+                                    <img src="{{ $ruta_img }}" style="width: 185px; max-height: 145px; height: auto;">
+                                </td>
+                            </tr>
+                        </table>
+                    @endif
+                    @if(trim(strip_tags($descPdf, '<img><table>')) !== '')
+                        <div style="margin-bottom: 6px;">
+                            <div class="section-header" style="font-size: 11px; margin-bottom: 3px;">DESCRIPCIÓN</div>
+                            <div class="text-justify anexo-html" style="font-size: 9.8px; line-height: 1.26;">
+                                {!! $descPdf !!}
+                            </div>
+                        </div>
+                    @endif
+                @endif
+
+                {{-- Características e Información adicional --}}
+                <?php
+                    $tieneCaracPdf = trim(strip_tags($caracPdf, '<img><table>')) !== '';
+                    $tieneExtraPdf = trim(strip_tags($extraPdf, '<img><table>')) !== '';
+                ?>
+                @if($tieneCaracPdf && $tieneExtraPdf)
+                    <table style="width: 100%; margin-bottom: 6px;">
+                        <tr>
+                            <td style="width: 50%; vertical-align: top; padding-right: 10px;">
+                                <div class="section-header" style="font-size: 11px; margin-bottom: 3px;">CARACTERÍSTICAS</div>
+                                <div class="anexo-html" style="font-size: 9.5px; line-height: 1.24;">{!! $caracPdf !!}</div>
+                            </td>
+                            <td style="width: 50%; vertical-align: top; padding-left: 10px; border-left: 1px solid #e2e8f0;">
+                                <div class="section-header" style="font-size: 11px; margin-bottom: 3px;">INFORMACIÓN ADICIONAL</div>
+                                <div class="anexo-html" style="font-size: 9.5px; line-height: 1.24;">{!! $extraPdf !!}</div>
+                            </td>
+                        </tr>
+                    </table>
+                @elseif($tieneCaracPdf)
+                    <div style="margin-bottom: 6px;">
+                        <div class="section-header" style="font-size: 11px; margin-bottom: 3px;">CARACTERÍSTICAS</div>
+                        <div class="anexo-html" style="font-size: 9.8px; line-height: 1.26;">{!! $caracPdf !!}</div>
+                    </div>
+                @elseif($tieneExtraPdf)
+                    <div style="margin-bottom: 6px;">
+                        <div class="section-header" style="font-size: 11px; margin-bottom: 3px;">INFORMACIÓN ADICIONAL</div>
+                        <div class="anexo-html" style="font-size: 9.8px; line-height: 1.26;">{!! $extraPdf !!}</div>
                     </div>
                 @endif
-                
-                <div style="margin-top: 15px; font-size: 11px;">
-                    {!! $producto->extra_info_producto !!}
-                </div>
+
+                {{-- Recuadro Ver galería completa en web --}}
+                <table style="width: 100%; border: 1px solid #cbd5e1; background-color: #f8fafc; margin-top: 4px;">
+                    <tr>
+                        @if(!empty($qr_andamios))
+                            <td style="width: 64px; padding: 5px 7px; vertical-align: middle; text-align: center;">
+                                <img src="{{ $qr_andamios }}" style="width: 54px; height: 54px;">
+                            </td>
+                        @endif
+                        <td style="padding: 5px 9px; vertical-align: middle; font-size: 9px; color: #334155; line-height: 1.28;">
+                            <div style="font-weight: bold; color: {{ $color_azul }}; font-size: 9.8px; margin-bottom: 2px;">
+                                Ver galería completa
+                            </div>
+                            Consulta más imágenes y la ficha interactiva de este producto en la versión web de tu cotización:
+                            <br>
+                            <a href="{{ url('cotizaciones/andamios-ligeros/' . $cotizacionesRedes->ruta_encrypt) }}#{{ $producto->SKU }}" style="color: {{ $color_azul }}; font-weight: bold; text-decoration: underline;">
+                                Ver ficha web ({{ $producto->SKU }})
+                            </a>
+                        </td>
+                    </tr>
+                </table>
 
                 <div class="bottom-section">
                     <div style="width: 310px; margin: 0 auto;">
