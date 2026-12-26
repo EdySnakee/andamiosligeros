@@ -407,16 +407,35 @@ session_destroy();
             var pct = $btn.attr("data-pct");
             $(".btn_pct_envio").removeClass("active");
             $btn.addClass("active");
-            if (!pct) {
-                $("#porcentaje_envio").val('');
-                $("#precio_envio").removeAttr("readonly").val('').focus();
-                return;
-            }
             $("#porcentaje_envio").val(pct);
             var subtotalSinDesc = parseFloat($("#subtotal_sin_descuento").val() || 0);
             var envioCalc = Math.round(subtotalSinDesc * parseFloat(pct) / 100);
-            $("#precio_envio").attr("readonly", true).val(envioCalc);
+            $("#precio_envio").val(envioCalc);
             addEnvio(e);
+        });
+        $(document).on("click", "#btn_envio_manual", function(e) {
+            e.preventDefault();
+            var habia = parseFloat($("#envio").attr("data-costo-envio") || 0) > 0;
+            $("#porcentaje_envio").val('');
+            $(".btn_pct_envio").removeClass("active");
+            $("#precio_envio").val('');
+            $("#envio_modo_pct").hide();
+            $("#envio_modo_manual").show();
+            $("#precio_envio").focus();
+            if (habia) {
+                delEnvio(e);
+            }
+        });
+        $(document).on("click", "#btn_envio_pct", function(e) {
+            e.preventDefault();
+            var habia = parseFloat($("#envio").attr("data-costo-envio") || 0) > 0;
+            $("#precio_envio").val('');
+            $("#porcentaje_envio").val('');
+            $("#envio_modo_manual").hide();
+            $("#envio_modo_pct").show();
+            if (habia) {
+                delEnvio(e);
+            }
         });
 
         // Condiciones
@@ -480,7 +499,7 @@ session_destroy();
                     $("#detalle_cotizacion").html(result);
                     $("#porcentaje_envio").val('');
                     $(".btn_pct_envio").removeClass("active");
-                    $("#precio_envio").removeAttr("readonly").val(false);
+                    $("#precio_envio").val(false);
                 },
                 error: function(error) {}
             });
