@@ -254,22 +254,20 @@ session_destroy();
             }
         }
 
-        /* Selector de envío (amarillo de marca) */
+        /* Selector de envío (amarillo de marca, balanceado) */
         #envio_modo_pct .btn,
-        #envio_modo_manual .input-group-append .btn {
-            background-color: #fff8e1;
-            border-color: #ffbb01;
+        #btn_envio_pct {
+            background-color: #ffffff;
+            border-color: #e6c35c;
             color: #0d2b68;
-            font-weight: 600;
         }
         #envio_modo_pct .btn:hover,
-        #envio_modo_manual .input-group-append .btn:hover {
-            background-color: #ffd54f;
-            border-color: #ffbb01;
+        #btn_envio_pct:hover {
+            background-color: #fff6dc;
+            border-color: #e6c35c;
             color: #0d2b68;
         }
         #envio_modo_pct .btn.active,
-        #envio_modo_pct .btn:active,
         #add_envio {
             background-color: #ffbb01 !important;
             border-color: #ffbb01 !important;
@@ -277,15 +275,7 @@ session_destroy();
         }
         #envio_modo_pct .btn:focus,
         #envio_modo_manual .btn:focus {
-            box-shadow: 0 0 0 0.2rem rgba(255, 187, 1, 0.35);
-        }
-        #envio_modo_manual .input-group-text {
-            background-color: #fff8e1;
-            border-color: #ffbb01;
-            color: #0d2b68;
-        }
-        #envio_modo_manual #precio_envio {
-            border-color: #ffbb01;
+            box-shadow: 0 0 0 0.15rem rgba(255, 187, 1, 0.25);
         }
     </style>
 @stop
