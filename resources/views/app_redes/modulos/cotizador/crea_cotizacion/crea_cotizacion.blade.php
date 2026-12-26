@@ -253,6 +253,40 @@ session_destroy();
                 margin-top: 15px;
             }
         }
+
+        /* Selector de envío (amarillo de marca) */
+        #envio_modo_pct .btn,
+        #envio_modo_manual .input-group-append .btn {
+            background-color: #fff8e1;
+            border-color: #ffbb01;
+            color: #0d2b68;
+            font-weight: 600;
+        }
+        #envio_modo_pct .btn:hover,
+        #envio_modo_manual .input-group-append .btn:hover {
+            background-color: #ffd54f;
+            border-color: #ffbb01;
+            color: #0d2b68;
+        }
+        #envio_modo_pct .btn.active,
+        #envio_modo_pct .btn:active,
+        #add_envio {
+            background-color: #ffbb01 !important;
+            border-color: #ffbb01 !important;
+            color: #0d2b68 !important;
+        }
+        #envio_modo_pct .btn:focus,
+        #envio_modo_manual .btn:focus {
+            box-shadow: 0 0 0 0.2rem rgba(255, 187, 1, 0.35);
+        }
+        #envio_modo_manual .input-group-text {
+            background-color: #fff8e1;
+            border-color: #ffbb01;
+            color: #0d2b68;
+        }
+        #envio_modo_manual #precio_envio {
+            border-color: #ffbb01;
+        }
     </style>
 @stop
 @section('content')
