@@ -499,6 +499,7 @@ class CotizadorController extends Controller
                     break;
 
                     case 'postCotizacion':
+                        Cotizaciones::asegurarColumnasPorcentajeEnvio();
                         //dd($data_post);
                         if (!empty($data_post->descuento_aplicado) && (float)$data_post->descuento_aplicado > 0 && !empty($data_post->t_descuento)) {
                             if ($data_post->t_descuento == "Porcentual") {
@@ -526,7 +527,12 @@ class CotizadorController extends Controller
                         $datosCotizacion->descuento_aplicado = $descuento_aplicado;
                         $datosCotizacion->subtotal = (float) $data_post->subtotal;
                         $envio_monto = !empty($data_post->envio) ? (float)$data_post->envio : 0;
+                        $pct_envio = (isset($data_post->porcentaje_envio) && in_array((float)$data_post->porcentaje_envio, [10, 15, 17, 20])) ? (float)$data_post->porcentaje_envio : null;
+                        if ($envio_monto <= 0) {
+                            $pct_envio = null;
+                        }
                         $datosCotizacion->envio = $envio_monto;
+                        $datosCotizacion->porcentaje_envio = $pct_envio;
                         if (isset($data_post->iva) && (float)$data_post->iva > 0) {
                             $datosCotizacion->iva = round((float)$data_post->iva, 2);
                         }else{
@@ -665,6 +671,7 @@ class CotizadorController extends Controller
                     break;
 
                     case 'editCotizacion':
+                        Cotizaciones::asegurarColumnasPorcentajeEnvio();
                         //dd($data_post);
                         if (!empty($data_post->descuento_aplicado) && (float)$data_post->descuento_aplicado > 0 && !empty($data_post->t_descuento)) {
                             if ($data_post->t_descuento == "Porcentual") {
@@ -686,7 +693,12 @@ class CotizadorController extends Controller
                         $datosEditCotizacion->descuento_aplicado = $descuento_aplicado;
                         $datosEditCotizacion->subtotal = (float) $data_post->subtotal;
                         $envio_monto = !empty($data_post->envio) ? (float)$data_post->envio : 0;
+                        $pct_envio = (isset($data_post->porcentaje_envio) && in_array((float)$data_post->porcentaje_envio, [10, 15, 17, 20])) ? (float)$data_post->porcentaje_envio : null;
+                        if ($envio_monto <= 0) {
+                            $pct_envio = null;
+                        }
                         $datosEditCotizacion->envio = $envio_monto;
+                        $datosEditCotizacion->porcentaje_envio = $pct_envio;
                         if (isset($data_post->iva) && (float)$data_post->iva > 0) {
                             $datosEditCotizacion->iva = round((float)$data_post->iva, 2);
                         }else{
@@ -731,6 +743,7 @@ class CotizadorController extends Controller
                             $envio_2_monto = !empty($datosEditVtas->envio_2) ? (float)$datosEditVtas->envio_2 : 0;
                             $datosEditVtas->subtotal = round((float) $data_post->subtotal + $envio_2_monto, 2);
                             $datosEditVtas->envio = $envio_monto;
+                            $datosEditVtas->porcentaje_envio = $pct_envio;
                             $datosEditVtas->iva = $datosEditCotizacion->iva;
                             $datosEditVtas->total = round((float)$datosEditVtas->subtotal + (float)$datosEditVtas->iva, 2);
                             $datosEditVtas->save();

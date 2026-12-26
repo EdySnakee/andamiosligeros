@@ -28,6 +28,7 @@ class Cotizaciones extends Model
         'subtotal',
         'iva',
         'total',
+        'porcentaje_envio',
         'status',
         'mp_status',
         'ruta_encrypt',
@@ -38,6 +39,25 @@ class Cotizaciones extends Model
         'configuracion',
         'id_sucursal'
     ];
+
+    public static function asegurarColumnasPorcentajeEnvio()
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+        foreach (['cotizaciones', 'ventas'] as $tabla) {
+            try {
+                $cols = \DB::select("SHOW COLUMNS FROM {$tabla} LIKE 'porcentaje_envio'");
+                if (empty($cols)) {
+                    \DB::statement("ALTER TABLE {$tabla} ADD COLUMN porcentaje_envio DECIMAL(5,2) NULL AFTER envio");
+                }
+            } catch (\Exception $e) {
+                \Log::error("Error asegurando columna porcentaje_envio en {$tabla}: " . $e->getMessage());
+            }
+        }
+    }
 
     public static function agregaConcepto($concepto, $data_post)
     {
@@ -163,7 +183,12 @@ class Cotizaciones extends Model
             $nuevo_descuento = 0;
         }
 
-        $envio_val = (!empty($data_post->envio) ? (float)$data_post->envio : 0);
+        $pct_envio = (isset($data_post->porcentaje_envio) && is_numeric($data_post->porcentaje_envio)) ? (float)$data_post->porcentaje_envio : 0;
+        if ($pct_envio > 0) {
+            $envio_val = round((float)$subtotal_sin_descuento * $pct_envio / 100, 0);
+        } else {
+            $envio_val = (!empty($data_post->envio) ? (float)$data_post->envio : 0);
+        }
         $base_productos = max(0, (float)$subtotal_sin_descuento - (float)$nuevo_descuento);
         $subtotal_global = round($base_productos + $envio_val, 2);
         

@@ -306,6 +306,23 @@
                     </div>
                 </div>
 
+                @php
+                    $pct_envio_actual = (!empty($info_cotizacion) && !empty($info_cotizacion->porcentaje_envio)) ? (float)$info_cotizacion->porcentaje_envio : '';
+                @endphp
+                <div class="row mb-10">
+                    <div class="col-md-12">
+                        <label class="small text-muted d-block mb-1">Envío sugerido:</label>
+                        <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Porcentaje de envío">
+                            <button type="button" class="btn btn-outline-info btn_pct_envio {{ $pct_envio_actual === 10.0 ? 'active' : '' }}" data-pct="10">10%</button>
+                            <button type="button" class="btn btn-outline-info btn_pct_envio {{ $pct_envio_actual === 15.0 ? 'active' : '' }}" data-pct="15">15%</button>
+                            <button type="button" class="btn btn-outline-info btn_pct_envio {{ $pct_envio_actual === 17.0 ? 'active' : '' }}" data-pct="17">17%</button>
+                            <button type="button" class="btn btn-outline-info btn_pct_envio {{ $pct_envio_actual === 20.0 ? 'active' : '' }}" data-pct="20">20%</button>
+                            <button type="button" class="btn btn-outline-secondary btn_pct_envio" data-pct="">Otra cantidad</button>
+                        </div>
+                        <input type="hidden" id="porcentaje_envio" value="{{ $pct_envio_actual !== '' ? $pct_envio_actual : '' }}">
+                    </div>
+                </div>
+
                 <div class="row mb-10">
                     <div class="col-sm-8">
                         <div class="input-group mb-2">
@@ -314,7 +331,8 @@
                             </div>
                             <input type="number" class="form-control" id="precio_envio"
                                 placeholder="Costo envío"
-                                value="{{ (!empty($info_cotizacion->envio) and $info_cotizacion->envio != 0) ? $info_cotizacion->envio : '' }}">
+                                value="{{ (!empty($info_cotizacion->envio) and $info_cotizacion->envio != 0) ? $info_cotizacion->envio : '' }}"
+                                {{ $pct_envio_actual !== '' ? 'readonly' : '' }}>
                         </div>
                     </div>
                     <div class="col-sm-4">

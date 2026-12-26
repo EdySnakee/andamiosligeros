@@ -276,10 +276,17 @@ session_destroy();
             });
         }
 
+        function getPorcentajeEnvio() {
+            return $("#porcentaje_envio").val() || '';
+        }
+
         function actualizarCajaTotales(data) {
             if (!data) return;
 
             var envio = parseFloat(data.envio || 0);
+            if (getPorcentajeEnvio() !== '') {
+                $("#precio_envio").val(envio);
+            }
             var subtotal = parseFloat(data.subtotal || 0);
             var descuento = parseFloat(data.descuento || 0);
             var subtotalProd = (data.subtotal_sin_descuento !== undefined)
@@ -394,6 +401,23 @@ session_destroy();
         $(document).on("change", ".t_descuento", tipoDescuento);
         $(document).on("click", "#add_envio", addEnvio);
         $(document).on("change", "#precio_envio", addEnvio);
+        $(document).on("click", ".btn_pct_envio", function(e) {
+            e.preventDefault();
+            var $btn = $(this);
+            var pct = $btn.attr("data-pct");
+            $(".btn_pct_envio").removeClass("active");
+            $btn.addClass("active");
+            if (!pct) {
+                $("#porcentaje_envio").val('');
+                $("#precio_envio").removeAttr("readonly").val('').focus();
+                return;
+            }
+            $("#porcentaje_envio").val(pct);
+            var subtotalSinDesc = parseFloat($("#subtotal_sin_descuento").val() || 0);
+            var envioCalc = Math.round(subtotalSinDesc * parseFloat(pct) / 100);
+            $("#precio_envio").attr("readonly", true).val(envioCalc);
+            addEnvio(e);
+        });
 
         // Condiciones
         $(document).on("click", "#open_edit_condiciones", agregarCondicion);
@@ -411,7 +435,8 @@ session_destroy();
                     'descuento_aplicado': descuento_aplicado,
                     't_descuento': t_descuento,
                     'activa_iva': activa_iva,
-                    'envio': envio
+                    'envio': envio,
+                    'porcentaje_envio': getPorcentajeEnvio()
                 }
             }
             ajaxSetup();
@@ -440,7 +465,8 @@ session_destroy();
                     't_descuento': t_descuento,
                     'descuento_aplicado': descuento_aplicado,
                     'activa_iva': activa_iva,
-                    'envio': envio
+                    'envio': envio,
+                    'porcentaje_envio': ''
                 }
             }
             ajaxSetup();
@@ -452,7 +478,9 @@ session_destroy();
                 beforeSend: function() {},
                 success: function(result) {
                     $("#detalle_cotizacion").html(result);
-                    $("#precio_envio").val(false);
+                    $("#porcentaje_envio").val('');
+                    $(".btn_pct_envio").removeClass("active");
+                    $("#precio_envio").removeAttr("readonly").val(false);
                 },
                 error: function(error) {}
             });
@@ -563,7 +591,8 @@ session_destroy();
                         'descuento_aplicado': descuento_aplicado,
                         't_descuento': t_descuento,
                         'activa_iva': activa_iva,
-                        'envio': envio
+                        'envio': envio,
+                        'porcentaje_envio': getPorcentajeEnvio()
                     }
                 }
 
@@ -574,7 +603,8 @@ session_destroy();
                         't_descuento': t_descuento,
                         'descuento_aplicado': descuento_aplicado,
                         'activa_iva': activa_iva,
-                        'envio': envio
+                        'envio': envio,
+                        'porcentaje_envio': getPorcentajeEnvio()
                     }
                 }
             }
@@ -605,7 +635,8 @@ session_destroy();
                     'descuento_aplicado': descuento_aplicado,
                     't_descuento': t_descuento,
                     'activa_iva': activa_iva,
-                    'activa_envio': activa_envio
+                    'activa_envio': activa_envio,
+                    'porcentaje_envio': getPorcentajeEnvio()
                 }
             }
             ajaxSetup();
@@ -636,7 +667,8 @@ session_destroy();
                     'descuento_aplicado': descuento_aplicado,
                     't_descuento': t_descuento,
                     'activa_iva': activa_iva,
-                    'envio': envio
+                    'envio': envio,
+                    'porcentaje_envio': getPorcentajeEnvio()
                 }
             }
             ajaxSetup();
@@ -664,7 +696,8 @@ session_destroy();
                     't_descuento': t_descuento,
                     'descuento': descuento,
                     'activa_iva': activa_iva,
-                    'envio': envio
+                    'envio': envio,
+                    'porcentaje_envio': getPorcentajeEnvio()
                 }
             }
             ajaxSetup();
@@ -838,6 +871,7 @@ session_destroy();
                     'subtotal': subtotal,
                     'iva': iva,
                     'envio': envio,
+                    'porcentaje_envio': getPorcentajeEnvio(),
                     'total': total,
                     'detalle_coti': detalle_coti,
                     'configuracion': configuracion,
@@ -943,6 +977,7 @@ session_destroy();
                     'porcentaje_descuento': porcentaje_descuento,
                     'descuento_aplicado': descuento_aplicado,
                     'envio': envio,
+                    'porcentaje_envio': getPorcentajeEnvio(),
                     'subtotal': subtotal,
                     'iva': iva,
                     'total': total,
@@ -1024,7 +1059,8 @@ session_destroy();
                     'descuento_aplicado': descuento_aplicado,
                     't_descuento': t_descuento,
                     'precio': precio,
-                    'envio': envio
+                    'envio': envio,
+                    'porcentaje_envio': getPorcentajeEnvio()
                 }
             }
 
@@ -1060,6 +1096,7 @@ session_destroy();
                     't_descuento': t_descuento,
                     'id': id,
                     'envio': envio,
+                    'porcentaje_envio': getPorcentajeEnvio(),
                     'activa_iva': activa_iva
                 }
             }

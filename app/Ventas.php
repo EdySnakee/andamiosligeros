@@ -25,6 +25,7 @@ class Ventas extends Model
 		'iva',
 		'total',
 		'envio',
+		'porcentaje_envio',
 		'envio_2',
 		'envio_paqueteria',
 		'paqueteria',
@@ -42,6 +43,7 @@ class Ventas extends Model
     ];
 
 	public static function guardaVenta($data_post, $infoCotizacion, $fecha, $status, $return_formato_cod_vta, $usuario){
+		Cotizaciones::asegurarColumnasPorcentajeEnvio();
 		$datosVenta = new Ventas();
 		$datosVenta->id_cotizacion = $data_post->id_coti;
 		$datosVenta->giro_empresa = $infoCotizacion->giro_empresa;
@@ -56,6 +58,7 @@ class Ventas extends Model
 		$datosVenta->subtotal = $infoCotizacion->subtotal;
 		$datosVenta->iva = $infoCotizacion->iva;
 		$datosVenta->envio = !empty($infoCotizacion->envio) ? (float)$infoCotizacion->envio : 0;
+		$datosVenta->porcentaje_envio = !empty($infoCotizacion->porcentaje_envio) ? (float)$infoCotizacion->porcentaje_envio : null;
 		$datosVenta->total = round((float)$datosVenta->subtotal + (float)$datosVenta->iva, 2);
 		$datosVenta->status = $status;
 		$datosVenta->save();
